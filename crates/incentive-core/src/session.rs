@@ -401,6 +401,11 @@ fn record_impression(
         tally.toxic_by_style[style] += 1;
         tally.toxic_bot_impressions += u32::from(post.author_is_bot);
     }
+    if c.via.is_some() {
+        tally.reshare_impressions += 1;
+        tally.reshare_informative_impressions += u32::from(post.style == Style::Informative);
+        tally.reshare_misinformation_impressions += u32::from(post.is_misinformation());
+    }
     state.today.toxic_items += u32::from(post.is_toxic());
     state.today.misinformation_items += u32::from(post.is_misinformation());
     state.today.hostile_items += u32::from(post.style.is_hostile());
@@ -892,6 +897,36 @@ mod tests {
             seen += t.toxic_impressions;
         }
         assert!(seen > 0);
+    }
+
+    /// The reshare counts of lab #48: the impressions a followed account's
+    /// reshare brought, a part of all impressions, and of them the
+    /// Informative and the false ones, each a part of its own total.
+    #[test]
+    fn the_reshare_counts_are_parts_of_their_totals() {
+        let mut config = Config::default();
+        config.run.population_size = 300;
+        let mut sim = Simulation::new(config).expect("valid");
+        let mut reshared = 0;
+        for _ in 0..8 {
+            let m = sim.step().expect("a day");
+            let t = &sim.world().tally;
+            assert!(t.reshare_impressions <= t.impressions);
+            assert!(
+                t.reshare_informative_impressions
+                    <= t.impressions_by_style[Style::Informative.index()]
+            );
+            assert!(t.reshare_misinformation_impressions <= t.misinformation_impressions);
+            assert!(t.reshare_informative_impressions <= t.reshare_impressions);
+            assert!(t.reshare_misinformation_impressions <= t.reshare_impressions);
+            assert_eq!(m.get(MetricId::ImpressionCount), t.impressions as f32);
+            assert_eq!(
+                m.get(MetricId::ReshareImpressionCount),
+                t.reshare_impressions as f32
+            );
+            reshared += t.reshare_impressions;
+        }
+        assert!(reshared > 0, "reshares reach feeds");
     }
 
     /// Each user who opens the app gets a time of day for the day's

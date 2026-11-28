@@ -252,6 +252,11 @@ metrics! {
     ToxicCountClickbait, "toxic_count_clickbait", "Toxic impressions: Clickbait", Count, Harm, Truth, "Impressions today of Clickbait posts with toxicity above 0.5, bots' included; a count for pooled diagnostics.";
     ToxicCountAttack, "toxic_count_attack", "Toxic impressions: Attack", Count, Harm, Truth, "Impressions today of Attack posts with toxicity above 0.5; a count for pooled diagnostics.";
     ToxicCountBots, "toxic_count_bots", "Toxic impressions: bot posts", Count, Harm, Truth, "Impressions today of bot posts with toxicity above 0.5, of either style; a count for pooled diagnostics.";
+    ImpressionCount, "impression_count", "Impressions", Count, Content, Truth, "Impressions today, bots' posts included; a count for pooled diagnostics.";
+    InformativeImpressionCount, "informative_impression_count", "Impressions of Informative posts", Count, Content, Truth, "Impressions today of Informative posts; a count for pooled diagnostics.";
+    ReshareImpressionCount, "reshare_impression_count", "Impressions of reshares", Count, Content, Truth, "Impressions today of items a followed account's reshare brought; a count for pooled diagnostics (lab #48).";
+    ReshareInformativeCount, "reshare_informative_count", "Reshares: Informative impressions", Count, Content, Truth, "Of those, the impressions of Informative posts; a count for pooled diagnostics.";
+    ReshareMisinformationCount, "reshare_misinformation_count", "Reshares: misinformation impressions", Count, Harm, Truth, "Of those, the impressions of posts with truth below 0.5; a count for pooled diagnostics.";
     FalsePostsEnded, "false_posts_ended", "False posts ending", Count, Harm, Truth, "Posts with truth below 0.5 whose life ended today, bots' included; a count for pooled diagnostics.";
     NotedFalsePostsEnded, "noted_false_posts_ended", "Noted false posts ending", Count, Harm, Truth, "Of the false posts whose life ended today, those that got a community note; a count for pooled diagnostics.";
     ContagionAuthors, "contagion_authors", "Contagion: authors", Count, Content, Truth, "People who wrote at least one post today, the base of the causal exposure diagnostic (7.5); a count for pooled diagnostics.";
@@ -434,6 +439,11 @@ impl MetricId {
                 | MetricId::ToxicCountClickbait
                 | MetricId::ToxicCountAttack
                 | MetricId::ToxicCountBots
+                | MetricId::ImpressionCount
+                | MetricId::InformativeImpressionCount
+                | MetricId::ReshareImpressionCount
+                | MetricId::ReshareInformativeCount
+                | MetricId::ReshareMisinformationCount
                 | MetricId::FalsePostsEnded
                 | MetricId::NotedFalsePostsEnded
                 | MetricId::ContagionAuthors

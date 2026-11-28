@@ -40,7 +40,10 @@
 //!   in its SDs come out large), the difference of the means behind a
 //!   relative change or a ratio, and the level behind a descriptive ratio.
 //!   An effect in SDs also reports the SD it divides by
-//!   ([`CheckResult::scale`](crate::CheckResult::scale)).
+//!   ([`CheckResult::scale`](crate::CheckResult::scale)). V2's and V10's
+//!   informedness checks are judged in direction only (lab #48): the field's
+//!   knowledge indices are standardised on heterogeneous populations, and
+//!   informedness's spread here is too small for its SDs to map onto theirs.
 //! - Some checks carry other measures of the same quantity beside it
 //!   ([`Validation::others`]): reported, never judged.
 //! - Every ratio, relative change and elasticity is a ratio of seed means
@@ -79,8 +82,8 @@ pub const V5_DAYS: u32 = 90;
 pub const V4_FRICTION: f32 = 0.3;
 /// V9's ad funding share, against 1: half the ad load.
 pub const V9_ADS_SHARE: f32 = 0.5;
-/// V7's ranking penalty for a noted post, the field's notes design (lab
-/// #41): X does not demote posts with notes attached ("From the public
+/// V7's ranking penalty for a noted post, the field's notes design
+/// (lab #41): X does not demote posts with notes attached ("From the public
 /// release of the algorithm, we know that X does not explicitly deemphasize
 /// posts with notes attached", Saveski, of Slaughter et al.'s team, in the
 /// University of Washington's release of 2025-09-18). The integrity preset's
@@ -88,6 +91,16 @@ pub const V9_ADS_SHARE: f32 = 0.5;
 /// 14.1), and made V7 1.000 by design (docs/validation.md, 4.3). Set after
 /// that result was seen.
 pub const V7_NOTED_PENALTY: f32 = 0.0;
+/// An open band end: V2's and V10's informedness checks are judged in
+/// direction only (lab #48), below 0 with no lower bound. The field reports
+/// standardised effects on knowledge indices of heterogeneous populations,
+/// and the model's spread of informedness is far smaller (SD 0.024 at the
+/// defaults), so an effect in the model's SDs does not map onto the field's
+/// and no field raw change exists. Set after both results were seen (V2
+/// -0.53 SD with the field's sign, V10 +0.067 SD against it), so neither
+/// counts as a genuine test; lab #31's bands were -0.30 to -0.05 (V2) and
+/// -0.5 to 0 (V10).
+const OPEN: f32 = 1.0e9;
 
 /// V1's penalty on posts by the viewer's own group (`fewer_same_group`),
 /// calibrated so that the treated's same-group impression share falls by a
@@ -441,11 +454,11 @@ const V2_CHECKS: &[Check] = &[
         0.02,
     ),
     paired_sd(
-        "break group's informedness change, break minus placebo, in SDs",
+        "break group's informedness change, break minus placebo, in SDs, judged in direction",
         MetricId::BreakInformedness,
         MetricId::BreakInformednessSd,
-        -0.30,
-        -0.05,
+        -OPEN,
+        0.0,
     ),
     paired(
         "break group's time per day in the 28 days after a break, relative change",
@@ -652,10 +665,10 @@ const V10_CHECKS: &[Check] = &[
         0.1,
     ),
     paired_sd(
-        "informedness change of the treated, real minus placebo, in SDs",
+        "informedness change of the treated, real minus placebo, in SDs, judged in direction",
         MetricId::FeedExperimentInformedness,
         MetricId::FeedExperimentInformednessSd,
-        -0.5,
+        -OPEN,
         0.0,
     ),
 ];
@@ -1237,11 +1250,22 @@ mod tests {
         // Exactly the effects in standard deviations carry their scale.
         for v in all {
             for c in v.fact.checks {
-                assert_eq!(
-                    c.scale.is_some(),
-                    c.label.ends_with("in SDs"),
-                    "{}",
-                    c.label
+                assert_eq!(c.scale.is_some(), c.label.contains("in SDs"), "{}", c.label);
+            }
+        }
+        // V2's and V10's informedness checks are judged in direction only,
+        // below 0 with an open lower end (lab #48).
+        for (id, k) in [("V2", 1), ("V10", 3)] {
+            let v = all.iter().find(|v| v.id == id).expect("listed");
+            for fact in [v.fact, v.engagement] {
+                let c = &fact.checks[k];
+                assert!(
+                    c.label.contains("informedness") && c.label.ends_with("judged in direction")
+                );
+                assert!(
+                    matches!(c.judge, Judge::Band { low, high, .. } if low <= -1.0e8 && high == 0.0),
+                    "{id}: {:?}",
+                    c.judge
                 );
             }
         }

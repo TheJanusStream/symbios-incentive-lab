@@ -74,11 +74,12 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
     (
         "Should the feed listen when people ask to see less?",
         "Ranking down authors whom many people ask to see less of sounds like letting users steer. \
-         Here bot farms file those marks too, against the other side's popular posts, so a strong \
-         see-less penalty raises harm instead of lowering it. Switch the farms' brigading off \
-         (world assumptions) and the same penalty lowers harm. A preference anyone can file is a \
-         target. In other plausible worlds tried it held only a little over half the time, more \
-         often where bots are many.",
+         Here bot farms file those marks too, against the other side's popular posts. A strong \
+         see-less penalty does cut toxic posts to about a third, but it drives people away and \
+         harassment, misinformation and polarisation grow by more, so harm still rises instead \
+         of falling. Switch the farms' brigading off (world assumptions) and the same penalty \
+         lowers harm. A preference anyone can file is a target. In other plausible worlds tried \
+         it held about two times in three, more often where bots are many.",
     ),
     (
         "What does a calmer feed cost?",

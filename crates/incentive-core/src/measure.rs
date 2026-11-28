@@ -326,6 +326,20 @@ fn diagnostics(world: &World, m: &mut DailyMetrics) {
         count(M::NotedShareBeforeNoteCount, t.noted_shares_before_note),
         count(M::MisinformationCountBots, t.misinformation_bot_impressions),
         count(M::ToxicCountBots, t.toxic_bot_impressions),
+        count(M::ImpressionCount, t.impressions),
+        count(
+            M::InformativeImpressionCount,
+            t.impressions_by_style[Style::Informative.index()],
+        ),
+        count(M::ReshareImpressionCount, t.reshare_impressions),
+        count(
+            M::ReshareInformativeCount,
+            t.reshare_informative_impressions,
+        ),
+        count(
+            M::ReshareMisinformationCount,
+            t.reshare_misinformation_impressions,
+        ),
         count(M::FalsePostsEnded, t.false_posts_ended),
         count(M::NotedFalsePostsEnded, t.noted_false_posts_ended),
         count(M::ContagionAuthors, t.contagion.authors),
@@ -835,6 +849,9 @@ mod tests {
         t.in_network_outgroup_likes = 1;
         t.noted_shares = 20;
         t.noted_shares_before_note = 17;
+        t.reshare_impressions = 30;
+        t.reshare_informative_impressions = 4;
+        t.reshare_misinformation_impressions = 3;
         t.impressions_by_style = [100, 100, 200, 50, 10, 5];
         t.shares_by_style = [2, 4, 0, 6, 9, 9];
         t.shares = 40;
@@ -875,6 +892,10 @@ mod tests {
         close(M::CalmStyleImpressionCount, 400.0);
         close(M::NotedShareCount, 20.0);
         close(M::NotedShareBeforeNoteCount, 17.0);
+        close(M::InformativeImpressionCount, 100.0);
+        close(M::ReshareImpressionCount, 30.0);
+        close(M::ReshareInformativeCount, 4.0);
+        close(M::ReshareMisinformationCount, 3.0);
         // Same-group means over two impressions, out-group over one.
         close(M::LikeBiasSame, -3.5);
         close(M::LikeInterestSame, 0.3);

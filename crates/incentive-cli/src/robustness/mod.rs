@@ -91,6 +91,12 @@ pub const NOISY_GLOBAL_EXTRA: [&str; 1] = ["H7"];
 /// `--seeds-noisiest` seeds.
 pub const NOISIEST: [&str; 3] = ["V3", "V5", "V9"];
 
+/// The block of seeds each sampled world draws from: world `w` runs on
+/// `w * SEED_BLOCK + 1` onwards (lab #46), far above any tier's seed count,
+/// so the worlds' seeds never overlap and the default world's seeds (1 to
+/// `--reference-seeds`) stay its own.
+pub const SEED_BLOCK: u64 = 1000;
+
 /// Whether a fact or claim, by id, runs on the noisy seeds in this mode.
 pub fn is_noisy(mode: Mode, id: &str) -> bool {
     NOISY_LOCAL.contains(&id) || (mode == Mode::Global && NOISY_GLOBAL_EXTRA.contains(&id))
@@ -197,6 +203,10 @@ pub struct Options {
     /// Seeds 1 to this for the noisiest checks ([`NOISIEST`]); `None` runs
     /// them on the noisy seeds.
     pub seeds_noisiest: Option<u64>,
+    /// Seeds 1 to this for every item and the baseline of the default world
+    /// (world 0), so its effects are many-seed ones (lab #46); `None` runs
+    /// it on the tiers' seeds like any other world.
+    pub reference_seeds: Option<u64>,
     /// Seed of the world sampling.
     pub sample_seed: u64,
     /// Which battery.
@@ -306,6 +316,31 @@ impl Options {
     fn noisiest_differs(&self) -> bool {
         self.noisiest_seeds() != self.noisy_seeds()
     }
+
+    /// The seeds a fact or claim runs on in a world: in sampled world `w`
+    /// its tier's seeds offset by `w` * [`SEED_BLOCK`], so no two worlds
+    /// share seeds (lab #46); in the default world 1 to `reference_seeds`,
+    /// or the tier's seeds without it.
+    fn world_seeds(&self, world: usize, id: &str) -> Vec<u64> {
+        self.in_world(world, self.seeds_of(id))
+    }
+
+    /// The baseline's seeds in a world, as [`Options::world_seeds`] for the
+    /// base tier.
+    fn baseline_seeds(&self, world: usize) -> Vec<u64> {
+        self.in_world(world, self.base_seeds())
+    }
+
+    fn in_world(&self, world: usize, tier: Vec<u64>) -> Vec<u64> {
+        match (world, self.reference_seeds) {
+            (0, Some(r)) => (1..=r.max(1)).collect(),
+            (0, None) => tier,
+            (w, _) => tier
+                .into_iter()
+                .map(|s| w as u64 * SEED_BLOCK + s)
+                .collect(),
+        }
+    }
 }
 
 /// `incentive robustness`.
@@ -349,16 +384,18 @@ pub fn robustness(options: &Options) -> Result<(), CliError> {
         let first_world = chunk_index * CHUNK_WORLDS;
         let mut jobs: Vec<(Config, u64)> = Vec::new();
         let mut slots: Vec<Vec<(Slot, Vec<Slot>)>> = Vec::new();
-        for world in chunk {
+        for (offset, world) in chunk.iter().enumerate() {
+            let world_index = first_world + offset;
             let mut per_battery = Vec::new();
             for b in &selected {
                 let run = runs_of(b);
+                let baseline_seeds = options.baseline_seeds(world_index);
                 let baseline = Slot {
                     start: jobs.len(),
                     variants: 1,
-                    seeds: seeds.len(),
+                    seeds: baseline_seeds.len(),
                 };
-                for &s in &seeds {
+                for &s in &baseline_seeds {
                     let mut c = world.clone();
                     c.run.seed = s;
                     c.run.population_size = run.population;
@@ -368,7 +405,7 @@ pub fn robustness(options: &Options) -> Result<(), CliError> {
                 }
                 let mut items = Vec::new();
                 for item in b.items {
-                    let item_seeds = options.seeds_of(item.id);
+                    let item_seeds = options.world_seeds(world_index, item.id);
                     let slot = Slot {
                         start: jobs.len(),
                         variants: item.variants.len(),
@@ -396,7 +433,7 @@ pub fn robustness(options: &Options) -> Result<(), CliError> {
             for (b, (baseline, items)) in selected.iter().zip(per_battery) {
                 let run = runs_of(b);
                 let share = mean_f32(
-                    (0..seeds.len())
+                    (0..baseline.seeds)
                         .map(|s| last_value(history(baseline, s, 0), MetricId::UserShare)),
                 );
                 let mut item_records = Vec::new();
@@ -1176,6 +1213,9 @@ fn command_text(options: &Options) -> String {
     if let Some(n) = options.seeds_noisiest {
         let _ = write!(c, " --seeds-noisiest {}", n.max(1));
     }
+    if let Some(n) = options.reference_seeds {
+        let _ = write!(c, " --reference-seeds {}", n.max(1));
+    }
     match options.mode {
         Mode::Local => {
             let _ = write!(c, " --jitter {}", options.jitter);
@@ -1254,6 +1294,19 @@ fn plausible_text(v: &Varied) -> &'static str {
     }
 }
 
+/// Which seeds each world draws (lab #46): the sampled worlds' blocks and the
+/// default world's seeds.
+fn seed_scheme_text(options: &Options) -> String {
+    let reference = match options.reference_seeds {
+        Some(r) => format!("on seeds 1 to {} for every item", r.max(1)),
+        None => "on the tiers' seeds 1 onwards".to_string(),
+    };
+    format!(
+        "Each sampled world w runs on the tiers' seeds offset by w x {SEED_BLOCK}, so no two worlds \
+         share seeds; the default world runs {reference}."
+    )
+}
+
 /// The seeds as text: `1 to S`, the noisy items' when they differ, and the
 /// noisiest items' when theirs differ from the noisy ones'.
 fn seeds_text(options: &Options, quote: &str) -> String {
@@ -1318,12 +1371,13 @@ fn print_header(
         })
         .collect();
     outln!(
-        "Robustness, {} mode: the default world and {} sampled worlds (sample seed {}), paired {}; {}.",
+        "Robustness, {} mode: the default world and {} sampled worlds (sample seed {}), paired {}; {}. {}",
         options.mode.name(),
         options.worlds,
         options.sample_seed,
         seeds_text(options, ""),
-        sizes.join("; ")
+        sizes.join("; "),
+        seed_scheme_text(options)
     );
     let names: Vec<&str> = varied.iter().map(|v| short(v.info.path)).collect();
     outln!(
@@ -1582,6 +1636,8 @@ fn settings_json(
             .filter(|id| is_noisy(options.mode, id)).collect::<Vec<_>>(),
         "seeds_noisiest": (1..=options.noisiest_seeds()).collect::<Vec<u64>>(),
         "noisiest_items": NOISIEST,
+        "seed_block": SEED_BLOCK,
+        "reference_seeds": options.reference_seeds,
         "sample_seed": options.sample_seed,
         "jitter": (options.mode == Mode::Local).then_some(options.jitter),
         "ranges": (options.mode == Mode::Global).then_some(options.ranges),
@@ -1705,14 +1761,15 @@ fn summary_md(
         md,
         "Generated by `{}`: the default world (world 0, the reference) and {} sampled worlds, {} paired \
          across variants (a fact's variants run on the same seeds for all its checks, so a fact or claim is \
-         noisy as a whole); {}. A check holds in a world when its effect on the seed means lies in its \
+         noisy as a whole); {}. {} A check holds in a world when its effect on the seed means lies in its \
          band; a fact or claim when every check that is not a known limit holds. A world is degenerate when \
-         the default design's user share on its last day, averaged over the seeds of the baseline (1 to {}), \
-         lies below {}.\n",
+         the default design's user share on its last day, averaged over the {} seeds of its baseline, lies \
+         below {}.\n",
         command_text(options),
         options.worlds,
         seeds_text(options, "`"),
         sizes.join("; "),
+        seed_scheme_text(options),
         options.seeds.max(1),
         DEGENERATE_USER_SHARE
     );
@@ -1950,6 +2007,7 @@ mod tests {
             seeds: 2,
             seeds_noisy: None,
             seeds_noisiest: None,
+            reference_seeds: None,
             sample_seed: 2,
             battery: BatteryChoice::All,
             population: None,
@@ -1984,6 +2042,54 @@ mod tests {
             "{}",
             command_text(&options)
         );
+        options.reference_seeds = Some(16);
+        assert!(
+            command_text(&options).contains(" --seeds-noisiest 8 --reference-seeds 16 --ranges "),
+            "{}",
+            command_text(&options)
+        );
+    }
+
+    /// Each sampled world draws its own block of seeds, the same for every
+    /// variant of an item, so no two worlds share a seed; the default world
+    /// keeps seeds 1 onwards, or 1 to `--reference-seeds` for every item and
+    /// its baseline (lab #46).
+    #[test]
+    fn every_world_draws_its_own_seeds() {
+        let mut o = options(Mode::Global, 2, Some(4));
+        o.seeds_noisiest = Some(8);
+        assert_eq!(o.world_seeds(0, "V5"), (1..=8).collect::<Vec<u64>>());
+        assert_eq!(o.baseline_seeds(0), vec![1, 2]);
+        assert_eq!(o.world_seeds(3, "H7"), vec![3001, 3002, 3003, 3004]);
+        assert_eq!(o.baseline_seeds(7), vec![7001, 7002]);
+        let ids: Vec<&str> = batteries(BatteryChoice::All)
+            .iter()
+            .flat_map(|b| b.items.iter().map(|i| i.id))
+            .collect();
+        let mut seen = std::collections::BTreeMap::new();
+        for world in 0..=240 {
+            for id in &ids {
+                let seeds = o.world_seeds(world, id);
+                assert_eq!(seeds.len(), o.seeds_of(id).len(), "{world} {id}");
+                for s in seeds {
+                    let owner = *seen.entry(s).or_insert(world);
+                    assert_eq!(
+                        owner, world,
+                        "seed {s} of world {world} also in world {owner}"
+                    );
+                }
+            }
+        }
+        o.reference_seeds = Some(16);
+        for id in &ids {
+            assert_eq!(o.world_seeds(0, id), (1..=16).collect::<Vec<u64>>(), "{id}");
+            assert_eq!(o.world_seeds(1, id), o.in_world(1, o.seeds_of(id)), "{id}");
+        }
+        assert_eq!(o.baseline_seeds(0).len(), 16);
+        assert!(
+            seed_scheme_text(&o)
+                .ends_with("the default world runs on seeds 1 to 16 for every item.")
+        );
     }
 
     fn options(mode: Mode, seeds: u64, seeds_noisy: Option<u64>) -> Options {
@@ -1993,6 +2099,7 @@ mod tests {
             seeds,
             seeds_noisy,
             seeds_noisiest: None,
+            reference_seeds: None,
             sample_seed: 1,
             battery: BatteryChoice::All,
             population: None,

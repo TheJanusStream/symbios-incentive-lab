@@ -271,6 +271,9 @@ pub enum Command {
     /// them, V3, V5 and V9, whose seed shares stayed above 0.5 at 4 seeds
     /// (lab #43), on --seeds-noisiest seeds; noisiness is per fact or claim,
     /// since a fact's variants run on the same seeds for all its checks.
+    /// Each sampled world w draws its seeds from a block of its own, the
+    /// tier's seeds offset by w x 1000 (lab #46), so no two worlds share
+    /// seeds; the default world runs on seeds 1 to --reference-seeds.
     Robustness {
         /// How worlds are sampled.
         #[arg(long, value_enum, default_value = "local")]
@@ -279,7 +282,9 @@ pub enum Command {
         /// alone).
         #[arg(long, default_value_t = 20)]
         worlds: usize,
-        /// Seeds 1 to this, paired across variants and the same in every world.
+        /// Seeds per world, paired across variants: 1 to this in the default
+        /// world without --reference-seeds, the same count offset by the
+        /// world's block in every sampled world.
         #[arg(long, default_value_t = 2)]
         seeds: u64,
         /// Seeds 1 to this for the noisy facts and claims (default: --seeds).
@@ -289,6 +294,11 @@ pub enum Command {
         /// --seeds-noisy).
         #[arg(long)]
         seeds_noisiest: Option<u64>,
+        /// Seeds 1 to this for every fact, claim and check of the default
+        /// world, so the summary's default column is a many-seed effect
+        /// (default: the tiers' seeds).
+        #[arg(long)]
+        reference_seeds: Option<u64>,
         /// Seed of the world sampling.
         #[arg(long, default_value_t = 1)]
         sample_seed: u64,

@@ -262,11 +262,22 @@ pub enum Bound {
 }
 
 impl Bound {
-    /// The bound as short text: `> 0.0200`, `< 0.9000` or `0.5000 to 0.8000`.
+    /// A band end at least this large in magnitude is open: the headline
+    /// claims and the direction-only checks use 1e9 for one.
+    pub const OPEN_END: f32 = 1.0e8;
+
+    /// The bound as short text: `> 0.0200`, `< 0.9000` or `0.5000 to 0.8000`;
+    /// a band with an open end reads as the bound on its other end.
     pub fn text(self) -> String {
         match self {
             Self::Above(v) => format!("> {v:.4}"),
             Self::Below(v) => format!("< {v:.4}"),
+            Self::Between(low, high) if low <= -Self::OPEN_END && high < Self::OPEN_END => {
+                format!("< {high:.4}")
+            }
+            Self::Between(low, high) if high >= Self::OPEN_END && low > -Self::OPEN_END => {
+                format!("> {low:.4}")
+            }
             Self::Between(low, high) => format!("{low:.4} to {high:.4}"),
         }
     }
@@ -890,6 +901,17 @@ mod tests {
         assert_eq!(inside.threshold, 0.2);
         assert_eq!(inside.bound, Bound::Between(0.2, 0.6));
         assert_eq!(inside.bound.text(), "0.2000 to 0.6000");
+        // A band with an open end reads as its other end (lab #48).
+        assert_eq!(Bound::Between(-1.0e9, 0.0).text(), "< 0.0000");
+        assert_eq!(Bound::Between(0.05, 1.0e9).text(), "> 0.0500");
+        assert!(
+            judge(&band(-1.0e9, 0.5), &h).passed,
+            "below the open band's top"
+        );
+        assert!(
+            !judge(&band(-1.0e9, 0.3), &h).passed,
+            "above the open band's top"
+        );
         assert!(inside.passed);
         assert!(!judge(&band(0.2, 0.35), &h).passed, "above the band");
         assert!(!judge(&band(0.45, 0.9), &h).passed, "below the band");

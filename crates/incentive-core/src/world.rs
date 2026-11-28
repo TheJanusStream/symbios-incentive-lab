@@ -358,6 +358,12 @@ pub(crate) struct DayTally {
     /// included, and those of bot posts alone (docs/model.md, 9.2; lab #40).
     pub toxic_by_style: [u32; STYLE_COUNT],
     pub toxic_bot_impressions: u32,
+    /// Impressions today of items a followed account's reshare brought, and
+    /// of them those of Informative posts and of misinformation
+    /// (docs/model.md, 9.2; lab #48).
+    pub reshare_impressions: u32,
+    pub reshare_informative_impressions: u32,
+    pub reshare_misinformation_impressions: u32,
     /// Posts with truth below 0.5 whose life ended today, bots' included,
     /// and of them those that got a community note (docs/model.md, 6.8).
     pub false_posts_ended: u32,

@@ -2476,7 +2476,16 @@ The comparisons added in hub #23:
   to +0.205). Played as the scenario it passes the toxicity and wrongful-sanction goals and leaves the engagement goal
   undecided (margin +0.007, -0.003 to +0.018), so the trap is undecided, not failed (13.5). The see-less penalty alone
   still raises the harm index, by 0.075 (row 6: +0.018 to +0.132; hub #25 0.197), as brigading bots file see-less marks
-  against popular out-group posts (3.5); with `bot_brigading` 0 it lowers it by 0.054 (row 7: -0.066 to -0.042;
+  against popular out-group posts (3.5): people's posts sink, the feeds fill with Outrage, Clickbait and bots' posts
+  and 0.22 of society leave, so harassment per 1,000 users, misinformation and polarisation rise, by +0.078, +0.027
+  and +0.050 of the index (lab #47, the components of 9.3 on 8 seeds; hub #25 +0.080, +0.027 and +0.065). It weakened
+  because the penalty now also cuts toxicity (moved): the toxic share falls from 0.131 to 0.047, nearly all of what is
+  left bots' posts (people's from 0.119 to 0.002), which takes 0.081 off the index; at Outrage's toxicity of 0.35 the
+  toxic share stayed at 0.21 under the penalty, on the toxic component's cap on half the days, and counted for nothing
+  (+0.008). At Outrage's 0.30 a person's post turns toxic mostly through the intensity authors learn from rewarded
+  hostile posts (7.5): with `intensity_rate` 0 the engagement ranking's toxic share falls from 0.190 to 0.036 on seeds 1
+  and 2 (at 0.35 from 0.277 to 0.141), and the penalty takes reach, and so the reward that builds intensity, from the
+  posts people mark. With `bot_brigading` 0 the penalty lowers the harm index by 0.054 (row 7: -0.066 to -0.042;
   hub #25 0.048). Stated preferences that bots can file backfire at high weight. The new solution is in 13.5. Without
   any cost of toxicity (`churn_base`, `harassment_exit`, `reputation_sensitivity` 0) it costs 6.4% of the engagement
   index (row 8: 0.254 to 0.238; hub #25 8.7%).
@@ -2548,36 +2557,41 @@ The comparisons added in hub #23:
   against 0.353, +0.016, +0.0001 to +0.031); without polarisation its harm index is higher (0.361 against 0.278), with
   almost three times the harassment (9.77 per 1,000).
 
-**What the headline claims rest on (lab #37; hold shares of hub #26).** The headline claims H1 to H8 of
+**What the headline claims rest on (lab #37; hold shares of hub #27).** The headline claims H1 to H8 of
 `docs/validation.md` (`crates/incentive-core/src/headline.rs`) are findings of this section written as band checks; all
 hold at these defaults (validation.md 3.3). Their hold shares across 100 worlds with every assumption jittered by
 +-25%, 200 worlds on the plausible ranges of section 11 and the 188 non-degenerate of 240 worlds on its revised ranges,
-in that order (`exports/robustness/r6-local/`, `r6-plausible/`, `r6-global/`, run at the constants of this section;
-validation.md 5 and 6), and what each rests on:
+in that order (`exports/robustness/r7-local/`, `r7-plausible/`, `r7-global/`, each world on seeds of its own, lab #46,
+run at the constants of this section; validation.md 5 and 6), hub #26's on seeds shared by every world in brackets, and
+what each rests on:
 
-- H1, Quality and bridging cuts harm far more than engagement (row 20, the preset table): 80%, 68%, 32% (hub #25: 97%,
-  78%, 36%). The harm cut of more than half holds in every local and plausible world and keeps its direction in 93% of
-  the revised ones; the engagement cost, now 24% at the defaults, leaves its band where habit forms fast (PRCC of
-  `habit_gain` -0.89, plausible) and, across the revised ranges, rests on social proof (+0.49) and the bots' strategy
-  (24% hold with adaptive farms, 39% and 36% with the others).
-- H2, the survey misranks (findings of v0.2): 73%, 66%, 57%. It rests on the survey's assumed weights on recent pleasure
-  and habit (PRCC of `survey_impulsive_weight` +0.90 and `survey_habit_weight` +0.82, plausible); the wellbeing half
-  holds in every local and plausible world.
-- H3, a strict classifier trades toxicity for wrongful sanctions (findings of v0.1, row 9): 100%, 100%, 97%. Robust.
-- H4, the engagement trap's solution (row 1): 100%, 100%, 91%. Robust.
-- H5, notifications raise engagement, not wellbeing (row 31): 97%, 95%, 87%. The engagement gain holds in every world;
-  whether they lower wellbeing slightly does not (the sign holds in 74% to 81%).
-- H6, the engagement ranking's lead lasts (row 13): 93%, 90%, 64%. It rests on habit and social proof (PRCC of
-  `habit_gain` +0.89 and `social_proof` -0.58, plausible; `social_proof` -0.49, revised).
-- H7, report trust cuts harassment under Quality and bridging (row 26): 100%, 100%, 61%. It rests on bot farms that
-  file reports: across the revised ranges it holds in 87% of the worlds with adaptive farms, the only ones that brigade
-  (3.5), against 45% and 47% with the other strategies.
-- H8, a strong see-less penalty backfires (row 6): 75%, 60%, 44% (hub #25: 100%, 96%, 48%). Weakened: at these
-  defaults the effect is a third of hub #25's (0.075 against 0.197), so it fails in a quarter of the jittered worlds
-  (20 of 25 within seed noise) and in 40% of the plausible ones, more often where outrage pulls harder or habit forms
-  faster and less often where bots are many (PRCC of `outrage_appeal` -0.73, `habit_gain` -0.63, `bot_share` +0.63,
-  plausible). Across the revised ranges it no longer depends on the bot strategy (49% with adaptive farms, 41% with
-  each of the others; hub #25 91%, 25% and 22%), and no assumption explains much of it (adjusted R2 0.12).
+- H1, Quality and bridging cuts harm far more than engagement (row 20, the preset table): 79%, 66%, 33% (80%, 68%,
+  32%). The harm cut of more than half holds in every local and plausible world and keeps its direction in 94% of the
+  revised ones; the engagement cost, about 24% at the defaults, leaves its band where habit forms fast (PRCC of
+  `habit_gain` -0.87, plausible) and, across the revised ranges, rests on social proof (+0.52) and the bots' strategy
+  (27% hold with adaptive farms, 38% and 35% with the others).
+- H2, the survey misranks (findings of v0.2): 77%, 68%, 55% (73%, 66%, 57%). It rests on the survey's assumed weights
+  on recent pleasure and habit (PRCC of `survey_impulsive_weight` +0.88 and `survey_habit_weight` +0.80, plausible); the
+  wellbeing half holds in every local and plausible world.
+- H3, a strict classifier trades toxicity for wrongful sanctions (findings of v0.1, row 9): 100%, 100%, 98%. Robust.
+- H4, the engagement trap's solution (row 1): 100%, 100%, 90%. Robust.
+- H5, notifications raise engagement, not wellbeing (row 31): 99%, 93%, 88% (97%, 95%, 87%). The engagement gain holds
+  in every world; whether they lower wellbeing slightly does not (the sign holds in 67% to 84%).
+- H6, the engagement ranking's lead lasts (row 13): 93%, 92%, 64% (93%, 90%, 64%). It rests on habit and social proof
+  (PRCC of `habit_gain` +0.87 and `social_proof` -0.55, plausible; `social_proof` -0.52, revised).
+- H7, report trust cuts harassment under Quality and bridging (row 26): 100%, 100%, 65% (100%, 100%, 61%). It rests on
+  bot farms that file reports: across the revised ranges it holds in 84% of the worlds with adaptive farms, the only
+  ones that brigade (3.5), against 50% and 58% with the other strategies.
+- H8, a strong see-less penalty backfires (row 6): 82%, 68%, 44% (75%, 60%, 44%; hub #25: 100%, 96%, 48%). Weakened:
+  the penalty now also cuts the toxic share to about a third, which offsets most of the harassment, misinformation and
+  polarisation that the brigaded marks add (lab #47); in plausible worlds where it fails, that cut is about as large as
+  where it holds, but the brigading drives fewer people off (0.08 of society against 0.23) and polarisation and
+  harassment rise less. At these defaults the effect is well under half of hub #25's (0.075 on 8 seeds and 0.081 on 16,
+  against 0.197), so it fails in 18% of the jittered worlds (16 of 18 within seed noise) and in 32% of the plausible
+  ones, more often where outrage pulls harder or habit forms faster and less often where bots are many (PRCC of
+  `outrage_appeal` -0.66, `habit_gain` -0.59, `bot_share` +0.66, plausible). Across the revised ranges it depends little
+  on the bot strategy (51% with adaptive farms, 44% and 37% with the others; hub #25 91%, 25% and 22%), and no
+  assumption explains much of it (adjusted R2 0.11).
 
 ### 13.4 Stylized facts
 
@@ -2622,26 +2636,29 @@ toxic shares it divides are now a third as large. Fact 6 is undecided as before 
 labs #32, #38 and #34), since `time_cost` puts its effect at 0.060 by construction and the paired spread is about 0.05
 to 0.07.
 
-**What each fact rests on (lab #37; hold shares of hub #26).** Hold shares across 100 jittered worlds, 200 worlds on
-the plausible ranges and the 188 non-degenerate revised worlds, in that order (validation.md 5 and 6), at the fixed
-point after lab #40 (hub #25's in brackets for facts 1 to 3, which moved most):
+**What each fact rests on (lab #37; hold shares of hub #27).** Hold shares across 100 jittered worlds, 200 worlds on
+the plausible ranges and the 188 non-degenerate revised worlds, in that order (validation.md 5 and 6), each world on
+seeds of its own (lab #46), at the fixed point after lab #40 (hub #26's, on seeds shared by every world, in brackets):
 
-- Fact 1: 63%, 63%, 43% (83%, 71%, 44%). More outrage under the engagement ranking shows in every world of all three
-  designs, and lower reflective value in 100%, 99% and 77%; the size leaves the band above 0.6 as `outrage_appeal`
-  rises (PRCC +0.86, plausible). The default world sits near that bound (0.540 on 8 seeds, 0.596 on the seeds 1 and 2
-  that every robustness world uses).
-- Fact 2: 97%, 78%, 14% (88%, 48%, 10%). The rise rests mostly on the exposure contagion (above; PRCC +0.59 on the
-  rise, plausible). The learning check holds in every jittered world and 83% of the plausible ones, with its sign in
-  96% (69% before); across the revised ranges it keeps its sign in a third.
-- Fact 3: 50%, 22%, 2% (60%, 29%, 3%). The time check and the two switch checks hold in 93% to 100% of the jittered and
-  76% to 100% of the plausible worlds; the polarisation check, 0.044 against its bound of 0.05 (lab #44), fails in 45%
-  and 62% of them, as `outrage_appeal` and `polarisation_rate` rise (PRCC +0.96 and +0.92, plausible), with little of
-  that spread due to seeds.
-- Fact 4: 100%, 100%, 93%. Robust (one plausible world of 200 fails, within noise).
-- Fact 5: 99%, 98%, 43%. Robust in the jittered and plausible worlds.
-- Fact 6: 44%, 30%, 10%. A calibration identity on a knife edge: `time_cost` was set so that the effect is 0.060, and
-  across the jittered worlds the effect ranges from -0.16 to 0.35 (5% to 95%) against the band of 0.02 to 0.25.
-- Fact 7: 99%, 97%, 92%. Robust; its wellbeing effect sits at 0 and flips sign freely.
+- Fact 1: 79%, 70%, 46% (63%, 63%, 43%). More outrage under the engagement ranking shows in every world of all three
+  designs, and lower reflective value in 100%, 98% and 74%; the size leaves the band above 0.6 as `outrage_appeal`
+  rises (PRCC +0.89, plausible). The default world lies near that bound (0.540 on 8 seeds, 0.547 on 16); all 21
+  jittered failures are within seed noise. Hub #26's shares read low because the seeds 1 and 2 that every world then
+  shared put the default at 0.596.
+- Fact 2: 97%, 75%, 14% (97%, 78%, 14%). The rise rests mostly on the exposure contagion (above; PRCC +0.61 on the
+  rise, plausible). The learning check holds in 99% of the jittered worlds and 80% of the plausible ones, with its sign
+  in 94%; across the revised ranges it keeps its sign in a third.
+- Fact 3: 66%, 30%, 3% (50%, 22%, 2%). The time check and the two switch checks hold in 97% to 100% of the jittered and
+  83% to 100% of the plausible worlds; the polarisation check, 0.044 against its bound of 0.05 (lab #44; on 16 seeds
+  its interval, 0.040 to 0.048, lies inside the bound), fails in 32% and 58% of them, as `outrage_appeal` and
+  `polarisation_rate` rise (PRCC +0.93 and +0.87, plausible), with little of that spread due to seeds.
+- Fact 4: 100%, 98%, 91% (100%, 100%, 93%). Robust (four plausible worlds of 200 fail, within noise).
+- Fact 5: 99%, 92%, 41% (99%, 98%, 43%). Robust in the jittered and plausible worlds (the 15 plausible failures are
+  within noise).
+- Fact 6: 45%, 32%, 11% (44%, 30%, 10%). A calibration identity on a knife edge: `time_cost` was set so that the effect
+  is 0.060, and across the jittered worlds the effect ranges from -0.17 to 0.33 (5% to 95%) against the band of 0.02
+  to 0.25.
+- Fact 7: 99%, 98%, 96% (99%, 97%, 92%). Robust; its wellbeing effect sits at 0 and flips sign freely.
 
 Fact 3's two exposure checks are required since this fixed point. Their design changed with lab #33 (2026-11-27), a
 declared change to an in-sample fact, fixed on the lab issue before any run: they copy Guess et al. (2023)'s switch of
