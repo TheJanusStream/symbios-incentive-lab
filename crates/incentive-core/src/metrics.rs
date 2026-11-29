@@ -277,6 +277,7 @@ metrics! {
     FeedExperimentBotReshared, "feed_experiment_bot_reshared", "Feed experiment: bot posts' impressions, reshared", Decimal, Participants, Truth, "Impressions per treated viewer and day of bot posts that a followed account's reshare brought, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
     FeedExperimentBotRecommended, "feed_experiment_bot_recommended", "Feed experiment: bot posts' impressions, recommended", Decimal, Participants, Truth, "Impressions per treated viewer and day of bot posts that the platform recommended from outside the viewer's network, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
     HostileIntensity, "hostile_intensity", "Learned intensity of hostile posts", Score, Content, Truth, "Mean learned intensity (7.5), the author's intensity that pushes a hostile post's toxicity and outrage (4.2), over today's human Outrage and Attack posts; a diagnostic (lab #54).";
+    FeedExperimentDwellSd, "feed_experiment_dwell_sd", "Feed experiment: time SD", Decimal, Participants, Truth, "Standard deviation across a feed experiment's treated group of each member's mean daily time on the platform over the 7 days before it starts, the scale of its time change in standard deviations; only on the last day of a run that sets one up.";
 }
 
 /// Number of metrics.
@@ -394,6 +395,7 @@ impl MetricId {
                 | MetricId::FeedExperimentBotImpressions
                 | MetricId::FeedExperimentBotReshared
                 | MetricId::FeedExperimentBotRecommended
+                | MetricId::FeedExperimentDwellSd
         )
     }
 

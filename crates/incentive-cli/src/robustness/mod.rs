@@ -7,6 +7,11 @@
 //! - Worlds come from the sample seed ([`sample`]); world 0 is always the
 //!   default world, the reference whose signs the summary compares against,
 //!   and the summary counts the sampled worlds 1 to K only.
+//! - `--set` assignments are conditions (lab #58): they apply in every
+//!   world, the default world included, to the world's configuration after
+//!   its sampled assumptions and before each variant's own change
+//!   ([`world_configs`]), so a condition holds in every world and wins over
+//!   a sampled value of the same path.
 //! - Each world runs every variant of every selected fact or claim on the
 //!   same seeds 1 to S, paired across variants and the same in every world, and
 //!   the default design on those seeds as the world's baseline: a world is
@@ -20,6 +25,11 @@
 //!   the level of a fact or claim, and in global mode marks
 //!   the PRCC values beyond two standard errors and gives each check's
 //!   rank-regression R2 ([`stats::rank_regression`]).
+//! - A check that is reported and not required (lab #62: V1's time in the
+//!   field's unit) keeps a row and shares of its own, marked "(reported)";
+//!   its fact holds without it, and its failures do not class the fact's.
+//!   `checks.csv` keeps its columns, so there the row is known by its label;
+//!   `worlds.json` and `summary.json` name it with `reported_only`.
 //! - Runs go through the runner's parallel batch (`runs::run_unique`) a chunk
 //!   of worlds at a time, identical runs once (the default design is variant
 //!   0 of several facts and claims); every run is a pure function of its
@@ -49,6 +59,7 @@ use serde::Serialize;
 use serde_json::{Value as Json, json};
 
 use crate::error::CliError;
+use crate::facts_cmd::mark;
 use crate::report::{self, table};
 use crate::runs;
 use sample::{Kind, Plan, Ranges, Value, Varied};
@@ -126,7 +137,7 @@ impl Mode {
 pub enum BatteryChoice {
     /// The stylized facts (docs/model.md, section 15).
     Facts,
-    /// The headline claims H1 to H8 (docs/model.md, 13.3).
+    /// The headline claims H1 to H9 (docs/model.md, 13.3 and 13.7).
     Headline,
     /// The out-of-sample validation checks V1 to V10 (lab #31), under the
     /// integrity preset.
@@ -219,6 +230,10 @@ pub struct Options {
     pub jitter: f64,
     /// The global ranges: as documented, or revised by lab #31's rule.
     pub ranges: Ranges,
+    /// Assignments `path=value` applied in every world, the default world
+    /// included, after its sampled assumptions and before each variant's
+    /// own change (lab #58); empty for none.
+    pub set: Vec<String>,
     /// Output directory.
     pub out: Option<PathBuf>,
 }
@@ -236,13 +251,25 @@ struct CheckRecord {
     bound_text: String,
     in_band: bool,
     known_limit: bool,
+    /// Reported and not required (lab #62); left out of JSON when it is not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    reported_only: bool,
+}
+
+impl CheckRecord {
+    /// Whether the check has to hold: neither a known limit nor reported
+    /// only.
+    fn required(&self) -> bool {
+        !self.known_limit && !self.reported_only
+    }
 }
 
 /// One fact or claim in one world.
 #[derive(Clone, Debug, Serialize)]
 struct ItemRecord {
     id: &'static str,
-    /// Every check that is not a known limit lies in its band.
+    /// Every required check lies in its band: every check that is neither a
+    /// known limit nor reported only.
     holds: bool,
     checks: Vec<CheckRecord>,
 }
@@ -367,10 +394,7 @@ pub fn robustness(options: &Options) -> Result<(), CliError> {
         options.worlds,
         options.sample_seed,
     ));
-    let configs = values
-        .iter()
-        .map(|v| sample::world_config(&varied, v))
-        .collect::<Result<Vec<_>, _>>()?;
+    let configs = world_configs(&varied, &values, &options.set)?;
     let runs_of = |b: &Battery| FactRun {
         seeds: seeds.clone(),
         population: options.population.unwrap_or(b.population),
@@ -503,6 +527,74 @@ pub fn robustness(options: &Options) -> Result<(), CliError> {
     Ok(())
 }
 
+/// Each world's configuration: its sampled assumptions, then the `--set`
+/// assignments in order (lab #58). The assignments are the same in every
+/// world, the default world included, so a condition holds everywhere and
+/// wins over a sampled value of the same path; every variant's own change
+/// applies on top of them ([`Fact::configs_from`]), as `validate` and
+/// `facts` apply theirs. Without assignments the configurations are the
+/// sampled ones.
+fn world_configs(
+    varied: &[Varied],
+    values: &[Vec<Value>],
+    set: &[String],
+) -> Result<Vec<Config>, CliError> {
+    values
+        .iter()
+        .map(|v| {
+            let mut config = sample::world_config(varied, v)?;
+            for assignment in set {
+                config.set_assignment(assignment)?;
+            }
+            Ok(config)
+        })
+        .collect()
+}
+
+/// The varied assumptions a `--set` assignment holds at one value in every
+/// world, by short name, in the order given.
+fn held_by_set<'a>(varied: &'a [Varied], set: &[String]) -> Vec<&'a str> {
+    set.iter()
+        .filter_map(|assignment| {
+            let path = assignment.split_once('=')?.0.trim();
+            varied
+                .iter()
+                .find(|v| v.info.path == path)
+                .map(|v| short(v.info.path))
+        })
+        .collect()
+}
+
+/// The `--set` conditions as a sentence for the header and the summary, or
+/// `None` without one; `quote` wraps each assignment and name.
+fn set_text(varied: &[Varied], set: &[String], quote: &str) -> Option<String> {
+    if set.is_empty() {
+        return None;
+    }
+    let quoted = |items: &mut dyn Iterator<Item = &str>| {
+        items
+            .map(|s| format!("{quote}{s}{quote}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut text = format!(
+        "Set in every world, the default world included, after its sampled assumptions and before each \
+         variant's own change: {}.",
+        quoted(&mut set.iter().map(String::as_str))
+    );
+    let held = held_by_set(varied, set);
+    if !held.is_empty() {
+        let _ = write!(
+            text,
+            " Of the varied assumptions, {} {} held at the set value in every world, whatever the sampling \
+             rule says.",
+            quoted(&mut held.iter().copied()),
+            if held.len() == 1 { "is" } else { "are" }
+        );
+    }
+    Some(text)
+}
+
 /// The default world's values.
 fn default_values(varied: &[Varied]) -> Vec<Value> {
     varied
@@ -590,6 +682,7 @@ fn item_record(item: &Fact, details: Vec<CheckDetail>) -> ItemRecord {
                 bound_text: bound_text(d.result.bound),
                 in_band: d.result.passed,
                 known_limit: d.result.known_limit,
+                reported_only: d.result.reported_only,
             })
             .collect(),
     }
@@ -601,6 +694,9 @@ struct CheckSummary {
     label: &'static str,
     bound: String,
     known_limit: bool,
+    /// Reported and not required (lab #62); left out of JSON when it is not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    reported_only: bool,
     reference_effect: f32,
     reference_in_band: bool,
     /// Share of the sampled worlds where the effect lies in its band.
@@ -752,9 +848,10 @@ impl FailureCounts {
     }
 }
 
-/// An item's failure class in one world from its failing checks' classes
-/// (known limits left out): compatible with noise when every one is, clear
-/// when one is clear, otherwise unclassed.
+/// An item's failure class in one world from its failing required checks'
+/// classes (known limits and checks reported only left out): compatible
+/// with noise when every one is, clear when one is clear, otherwise
+/// unclassed.
 fn item_class(classes: impl Iterator<Item = Option<bool>>) -> Option<bool> {
     let mut all = Some(true);
     for c in classes {
@@ -780,7 +877,7 @@ struct ItemSummary {
     /// Whether it runs on the noisy seeds.
     noisy: bool,
     /// The non-degenerate sampled worlds where it fails, by class: within
-    /// noise when every failing check (known limits aside) is.
+    /// noise when every failing required check is.
     failures: FailureCounts,
     checks: Vec<CheckSummary>,
 }
@@ -970,6 +1067,7 @@ fn summarise(
                                 label: rc.label,
                                 bound: rc.bound_text.clone(),
                                 known_limit: rc.known_limit,
+                                reported_only: rc.reported_only,
                                 reference_effect: rc.effect,
                                 reference_in_band: rc.in_band,
                                 in_band_share: share(sampled.iter().map(|w| check_of(w).in_band)),
@@ -1009,7 +1107,7 @@ fn summarise(
                                 .checks
                                 .iter()
                                 .zip(&checks)
-                                .filter(|(c, _)| !c.known_limit && !c.in_band)
+                                .filter(|(c, _)| c.required() && !c.in_band)
                                 .map(|(c, s)| {
                                     noise_compatible(&world_check(c), s.noise.standard_error)
                                 }),
@@ -1230,6 +1328,9 @@ fn command_text(options: &Options) -> String {
     if let Some(d) = options.days {
         let _ = write!(c, " --days {d}");
     }
+    for assignment in &options.set {
+        let _ = write!(c, " --set {assignment}");
+    }
     let _ = write!(c, " --out {}", report::out_arg(&out_dir(options)));
     c
 }
@@ -1379,6 +1480,9 @@ fn print_header(
         sizes.join("; "),
         seed_scheme_text(options)
     );
+    if let Some(text) = set_text(varied, &options.set, "") {
+        outln!("{text}");
+    }
     let names: Vec<&str> = varied.iter().map(|v| short(v.info.path)).collect();
     outln!(
         "Varied ({}): {}.\nKept at their defaults: {} (the checking habits, the interruption cost and the \
@@ -1537,7 +1641,7 @@ fn print_summary(summary: &[BatterySummary]) -> Result<(), CliError> {
                     format!(
                         "  {}{}",
                         truncate(c.label, 64),
-                        if c.known_limit { " (known limit)" } else { "" }
+                        mark(c.known_limit, c.reported_only)
                     ),
                     format!(
                         "{} {}",
@@ -1583,7 +1687,25 @@ fn print_summary(summary: &[BatterySummary]) -> Result<(), CliError> {
          seed mean of the band (noise) and the clear failures (a fact or claim is within noise when every \
          failing check is); then the effect's quantiles."
     );
+    if has_reported(summary) {
+        outln!("{REPORTED_NOTE}");
+    }
     Ok(())
+}
+
+/// What the mark of a check that is reported and not required means, for
+/// the summaries of a battery that has one (lab #62).
+const REPORTED_NOTE: &str = "A check marked \"(reported)\" is reported and not required: it is judged \
+    and counted like any other check on its own row, but its fact or claim holds without it, its failures \
+    do not class the fact's or claim's, and it is no known limit.";
+
+/// Whether any check of these batteries is reported and not required.
+fn has_reported(summary: &[BatterySummary]) -> bool {
+    summary
+        .iter()
+        .flat_map(|b| &b.items)
+        .flat_map(|i| &i.checks)
+        .any(|c| c.reported_only)
 }
 
 fn truncate(s: &str, n: usize) -> String {
@@ -1626,7 +1748,7 @@ fn settings_json(
             entry
         })
         .collect();
-    json!({
+    let mut settings = json!({
         "command": command_text(options),
         "mode": options.mode.name(),
         "worlds": options.worlds,
@@ -1650,7 +1772,14 @@ fn settings_json(
         "degenerate_user_share": DEGENERATE_USER_SHARE,
         "excluded": sample::EXCLUDED.iter().map(|p| short(p)).collect::<Vec<_>>(),
         "varied": assumptions,
-    })
+    });
+    // The conditions (lab #58), named only when there are any, so a run
+    // without them writes the settings it always wrote.
+    if !options.set.is_empty() {
+        settings["set"] = json!(options.set);
+        settings["held_by_set"] = json!(held_by_set(varied, &options.set));
+    }
+    settings
 }
 
 fn csv_cell(text: &str) -> String {
@@ -1773,6 +1902,9 @@ fn summary_md(
         options.seeds.max(1),
         DEGENERATE_USER_SHARE
     );
+    if let Some(text) = set_text(varied, &options.set, "`") {
+        let _ = writeln!(md, "{text}\n");
+    }
     let _ = writeln!(
         md,
         "## Varied assumptions\n\n{} varied: the world assumptions and two population settings, the troll \
@@ -1849,6 +1981,9 @@ fn summary_md(
                 ""
             }
         );
+        if has_reported(std::slice::from_ref(b)) {
+            let _ = writeln!(md, "{REPORTED_NOTE}\n");
+        }
         md.push_str(
             "| Item | Check | Bound | Default | Holds | Non-degenerate | Sign | Seeds | Failing | \
              Noise-compatible | Clear | Seed share | Median | 5% | 95% |\n\
@@ -1888,7 +2023,7 @@ fn summary_md(
                     md,
                     "| | {}{} | {} | {:.4} ({}) | {} | {} | {} | {} | {}{} | {} | {} | {} | {} | {} | {} |",
                     c.label,
-                    if c.known_limit { " (known limit)" } else { "" },
+                    mark(c.known_limit, c.reported_only),
                     c.bound,
                     c.reference_effect,
                     if c.reference_in_band { "in" } else { "out" },
@@ -1985,7 +2120,7 @@ mod tests {
     #[test]
     fn batteries_select_and_size() {
         assert_eq!(batteries(BatteryChoice::Facts).len(), 1);
-        assert_eq!(batteries(BatteryChoice::Headline)[0].items.len(), 8);
+        assert_eq!(batteries(BatteryChoice::Headline)[0].items.len(), 9);
         let validation = batteries(BatteryChoice::Validation);
         assert_eq!(validation[0].items.len(), 10);
         assert!(std::ptr::eq(validation[0].items, validation_battery()));
@@ -2014,6 +2149,7 @@ mod tests {
             days: None,
             jitter: 0.25,
             ranges: Ranges::Documented,
+            set: Vec::new(),
             out: None,
         };
         assert!(
@@ -2106,6 +2242,7 @@ mod tests {
             days: None,
             jitter: 0.25,
             ranges: Ranges::Revised,
+            set: Vec::new(),
             out: None,
         }
     }
@@ -2196,6 +2333,7 @@ mod tests {
             bound_text: bound_text(bound),
             in_band: effect > low && effect < high,
             known_limit: false,
+            reported_only: false,
         }
     }
 
@@ -2315,6 +2453,368 @@ mod tests {
         );
         assert_eq!(item_class([Some(true), None].into_iter()), None);
         assert_eq!(item_class([None, Some(false)].into_iter()), Some(false));
+    }
+
+    /// `--set` conditions (lab #58) apply in every world, the default world
+    /// included, after the sampled assumptions, so they win over a sampled
+    /// value of the same path, and before each variant's own change, which
+    /// wins over them; without any the worlds are the sampled ones.
+    #[test]
+    fn set_conditions_hold_in_every_world() {
+        let get = |c: &Config, path: &str| c.get_number(path).ok().flatten().unwrap_or(f64::NAN);
+        for (mode, ranges) in [
+            (Mode::Local, Ranges::Revised),
+            (Mode::Global, Ranges::Plausible),
+        ] {
+            let varied = sample::varied(ranges).unwrap_or_default();
+            let plan = match mode {
+                Mode::Local => Plan::Local { jitter: 0.25 },
+                Mode::Global => Plan::Global,
+            };
+            let mut values = vec![default_values(&varied)];
+            values.extend(sample::sample(&varied, plan, 6, 2));
+            let plain = world_configs(&varied, &values, &[]).unwrap_or_default();
+            assert_eq!(plain.len(), 7);
+            assert_eq!(plain[0], Config::default());
+            for (config, v) in plain.iter().zip(&values) {
+                assert_eq!(Some(config), sample::world_config(&varied, v).ok().as_ref());
+            }
+            // The sampled worlds differ in the two paths the conditions set.
+            for path in ["world.habit_gain", "population.bot_share"] {
+                assert!(
+                    plain[1..]
+                        .iter()
+                        .any(|c| get(c, path) != get(&plain[0], path)),
+                    "{path}"
+                );
+            }
+            let set: Vec<String> = [
+                "world.habit_gain=0",
+                " population.bot_share = 0.005",
+                "world.learning_rate=0.2",
+                "design.chronological=true",
+            ]
+            .map(String::from)
+            .to_vec();
+            let with = world_configs(&varied, &values, &set).unwrap_or_default();
+            assert_eq!(with.len(), plain.len());
+            for (w, (config, sampled)) in with.iter().zip(&plain).enumerate() {
+                assert_eq!(config.world.habit_gain, 0.0, "world {w}");
+                assert_eq!(config.population.bot_share, 0.005, "world {w}");
+                assert_eq!(config.world.learning_rate, 0.2, "world {w}");
+                assert!(config.design.chronological, "world {w}");
+                // Nothing else moves: undoing the conditions gives the
+                // sampled world back.
+                let mut undone = config.clone();
+                undone.world.habit_gain = sampled.world.habit_gain;
+                undone.population.bot_share = sampled.population.bot_share;
+                undone.world.learning_rate = sampled.world.learning_rate;
+                undone.design.chronological = false;
+                assert_eq!(&undone, sampled, "world {w}");
+                // The world's recorded values are the conditioned ones.
+                let recorded = world_values(&varied, config).unwrap_or_default();
+                assert_eq!(recorded.get("habit_gain"), Some(&json!(0.0)), "world {w}");
+                assert_eq!(recorded.get("bot_share"), Some(&json!(0.005)), "world {w}");
+            }
+            // A variant's own change applies on top: fact 2's arm without
+            // learning sets the rate to 0 over the condition's 0.2, and a
+            // claim's variant replaces the design the condition changed.
+            let run = FactRun {
+                seeds: vec![1],
+                population: 300,
+                days: 30,
+            };
+            let world = &with[3];
+            let learning = facts()
+                .iter()
+                .find(|f| f.id == "outrage-learning")
+                .map(|f| f.configs_from(world, &run, 1))
+                .unwrap_or_default();
+            assert_eq!(learning[0].world.learning_rate, 0.2);
+            assert_eq!(learning[1].world.learning_rate, 0.0);
+            assert!(learning.iter().all(|c| c.world.habit_gain == 0.0));
+            assert!(learning.iter().all(|c| c.design.chronological));
+            let h1 = headline_claims()[0].configs_from(world, &run, 1);
+            assert!(h1.iter().all(|c| !c.design.chronological));
+            assert!(h1.iter().all(|c| c.population.bot_share == 0.005));
+            assert_eq!(
+                held_by_set(&varied, &set),
+                ["habit_gain", "bot_share", "learning_rate"]
+            );
+        }
+        // An assignment that does not parse, names no path or leaves the
+        // range is an error, not a world.
+        let varied = sample::varied(Ranges::Revised).unwrap_or_default();
+        let values = vec![default_values(&varied)];
+        for bad in ["world.habit_gain", "world.nope=1", "population.bot_share=7"] {
+            assert!(
+                world_configs(&varied, &values, &[bad.to_string()]).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    /// The conditions are recorded where a run names its settings: the
+    /// header and summary sentence, the command and the settings; a run
+    /// without conditions names none, so its files stay what they were.
+    #[test]
+    fn set_conditions_are_recorded_and_absent_without_any() {
+        let varied = sample::varied(Ranges::Revised).unwrap_or_default();
+        let selected = batteries(BatteryChoice::Headline);
+        let mut o = options(Mode::Local, 2, None);
+        o.population = Some(1_000);
+        let runs_of = |b: &Battery| FactRun {
+            seeds: vec![1, 2],
+            population: b.population,
+            days: b.days,
+        };
+        let plain = settings_json(&o, &varied, &selected, &runs_of);
+        assert!(plain.get("set").is_none() && plain.get("held_by_set").is_none());
+        assert!(!command_text(&o).contains("--set"));
+        assert_eq!(set_text(&varied, &o.set, "`"), None);
+        let without = command_text(&o);
+        o.set = vec![
+            "world.churn_base=0".to_string(),
+            "world.harassment_exit=0".to_string(),
+            "run.offline_ties=4".to_string(),
+        ];
+        let command = command_text(&o);
+        assert!(
+            command.ends_with(
+                " --population 1000 --set world.churn_base=0 --set world.harassment_exit=0 --set \
+                 run.offline_ties=4 --out exports/robustness/local-1"
+            ),
+            "{command}"
+        );
+        assert_eq!(
+            command.replace(
+                " --set world.churn_base=0 --set world.harassment_exit=0 --set run.offline_ties=4",
+                ""
+            ),
+            without
+        );
+        let settings = settings_json(&o, &varied, &selected, &runs_of);
+        assert_eq!(settings.get("set"), Some(&json!(o.set)));
+        assert_eq!(
+            settings.get("held_by_set"),
+            Some(&json!(["churn_base", "harassment_exit"]))
+        );
+        assert_eq!(settings.get("command"), Some(&json!(command)));
+        // Apart from the command and the two new entries, the settings are
+        // those of the run without conditions.
+        let mut rest = settings.clone();
+        if let Some(map) = rest.as_object_mut() {
+            map.remove("set");
+            map.remove("held_by_set");
+            map.insert("command".into(), json!(without));
+        }
+        assert_eq!(rest, plain);
+        assert_eq!(
+            set_text(&varied, &o.set, "`").as_deref(),
+            Some(
+                "Set in every world, the default world included, after its sampled assumptions and \
+                 before each variant's own change: `world.churn_base=0`, `world.harassment_exit=0`, \
+                 `run.offline_ties=4`. Of the varied assumptions, `churn_base`, `harassment_exit` are \
+                 held at the set value in every world, whatever the sampling rule says."
+            )
+        );
+        let one = set_text(&varied, &["design.w_like=2".to_string()], "");
+        assert_eq!(
+            one.as_deref(),
+            Some(
+                "Set in every world, the default world included, after its sampled assumptions and \
+                 before each variant's own change: design.w_like=2."
+            )
+        );
+        let held = set_text(&varied, &["world.habit_gain=0".to_string()], "");
+        assert!(held.unwrap_or_default().ends_with(
+            ": world.habit_gain=0. Of the varied assumptions, habit_gain is held at the set value \
+                 in every world, whatever the sampling rule says."
+        ));
+        // The summary names them under the command, and nothing without.
+        let summary = Vec::new();
+        let md = summary_md(&o, &varied, &selected, &runs_of, &summary);
+        assert!(md.contains("\nSet in every world, the default world included"));
+        assert!(md.contains(&format!("Generated by `{command}`")));
+        o.set.clear();
+        let md = summary_md(&o, &varied, &selected, &runs_of, &summary);
+        assert!(!md.contains("Set in every world") && !md.contains("--set"));
+    }
+
+    /// A check that is reported and not required (lab #62) keeps its own
+    /// row and shares, but its fact holds without it and its failures do
+    /// not class the fact's; a known limit likewise. The records name the
+    /// flag only where it is set.
+    #[test]
+    fn a_reported_check_does_not_decide_its_fact() {
+        use incentive_core::{MeanInterval, Verdict};
+        let v1 = &validation_battery()[..1];
+        assert_eq!(v1[0].id, "V1");
+        assert_eq!(v1[0].checks.len(), 5);
+        assert!(v1[0].checks[4].reported_only && v1[0].checks[..4].iter().all(|c| c.required()));
+        let band = Bound::Between(0.0, 1.0);
+        let detail = |effect: f32, reported_only: bool, known_limit: bool| CheckDetail {
+            result: CheckResult {
+                label: "synthetic",
+                effect,
+                spread: 0.1,
+                threshold: 0.0,
+                bound: band,
+                interval: MeanInterval::of([effect - 0.1, effect + 0.1].into_iter()),
+                passed: effect > 0.0 && effect < 1.0,
+                verdict: Verdict::Undecided,
+                known_limit,
+                reported_only,
+                scale: None,
+            },
+            per_seed: vec![effect - 0.1, effect + 0.1],
+            direction: effect,
+        };
+        // The required check holds, the reported one and the known limit
+        // fail: the item holds.
+        let record = item_record(
+            &v1[0],
+            vec![
+                detail(0.5, false, false),
+                detail(2.0, true, false),
+                detail(3.0, false, true),
+            ],
+        );
+        assert!(record.holds);
+        assert_eq!(
+            record
+                .checks
+                .iter()
+                .map(CheckRecord::required)
+                .collect::<Vec<_>>(),
+            [true, false, false]
+        );
+        let failing = item_record(
+            &v1[0],
+            vec![detail(1.5, false, false), detail(0.5, true, false)],
+        );
+        assert!(!failing.holds);
+        let json = serde_json::to_value(&record).unwrap_or_default();
+        let flags: Vec<Option<&Json>> = (0..3)
+            .map(|k| json.pointer(&format!("/checks/{k}/reported_only")))
+            .collect();
+        assert_eq!(flags, [None, Some(&json!(true)), None]);
+        assert_eq!(mark(false, false), "");
+        assert_eq!(mark(true, false), " (known limit)");
+        assert_eq!(mark(false, true), " (reported)");
+
+        // Across worlds, V1 with its five checks: the four required ones
+        // and the row in the field's unit. Seeds 0.1 apart, as in
+        // `failure_classes_follow_the_seed_noise`, so the SE is 0.0707.
+        let d = 0.1 * 0.674_489_75 * std::f32::consts::SQRT_2 / 2.0;
+        let world = |index: usize, required: f32, reported: f32| {
+            let mut checks: Vec<CheckRecord> = (0..4)
+                .map(|k| {
+                    let effect = if k == 2 { required } else { 0.5 };
+                    check(effect, &[effect - d, effect + d], band)
+                })
+                .collect();
+            let mut last = check(reported, &[reported - d, reported + d], band);
+            last.reported_only = true;
+            checks.push(last);
+            let holds = checks.iter().filter(|c| c.required()).all(|c| c.in_band);
+            WorldRecord {
+                world: index,
+                reference: index == 0,
+                values: BTreeMap::new(),
+                batteries: vec![BatteryRecord {
+                    battery: "validation",
+                    population: 2_000,
+                    days: 365,
+                    baseline_user_share: 0.5,
+                    degenerate: false,
+                    items: vec![ItemRecord {
+                        id: "V1",
+                        holds,
+                        checks,
+                    }],
+                }],
+            }
+        };
+        // World 1: everything required holds, the reported row fails far
+        // off. World 2: a required check fails within noise (1.05), the
+        // reported row fails far off. World 3: all hold.
+        let records = vec![
+            world(0, 0.5, 5.0),
+            world(1, 0.5, 5.0),
+            world(2, 1.05, 5.0),
+            world(3, 0.6, 0.5),
+        ];
+        let selected = [Battery {
+            id: "validation",
+            items: v1,
+            population: 2_000,
+            days: 365,
+        }];
+        let varied = sample::varied(Ranges::Revised).unwrap_or_default();
+        let o = options(Mode::Local, 2, None);
+        let summary = summarise(&o, &varied, &selected, &records);
+        let item = &summary[0].items[0];
+        assert!(item.reference_holds);
+        assert!(
+            (item.holds_share - 2.0 / 3.0).abs() < 1e-9,
+            "{}",
+            item.holds_share
+        );
+        // One failing world, and it fails within noise: the reported row's
+        // clear failure there does not make it clear.
+        assert_eq!(
+            item.failures,
+            FailureCounts {
+                failing: 1,
+                noise_compatible: 1,
+                clear: 0,
+                unclassified: 0
+            }
+        );
+        let reported = &item.checks[4];
+        assert!(reported.reported_only && !reported.known_limit);
+        assert!((reported.in_band_share - 1.0 / 3.0).abs() < 1e-9);
+        assert_eq!(reported.failures.failing, 2);
+        assert_eq!(reported.failures.clear, 2);
+        assert!(item.checks[..4].iter().all(|c| !c.reported_only));
+        assert!(has_reported(&summary));
+        let md = summary_md(
+            &o,
+            &varied,
+            &selected,
+            &|b: &Battery| FactRun {
+                seeds: vec![1, 2],
+                population: b.population,
+                days: b.days,
+            },
+            &summary,
+        );
+        assert!(md.contains("| | synthetic (reported) | 0 to 1 |"), "{md}");
+        assert_eq!(md.matches(" (reported) |").count(), 1);
+        assert!(md.contains(REPORTED_NOTE));
+        let json = serde_json::to_value(&summary).unwrap_or_default();
+        assert_eq!(
+            json.pointer("/0/items/0/checks/4/reported_only"),
+            Some(&json!(true))
+        );
+        assert_eq!(json.pointer("/0/items/0/checks/3/reported_only"), None);
+        // Without such a check nothing is marked or noted.
+        let plain: Vec<WorldRecord> = records
+            .iter()
+            .cloned()
+            .map(|mut w| {
+                for c in &mut w.batteries[0].items[0].checks {
+                    c.reported_only = false;
+                }
+                w
+            })
+            .collect();
+        let plain = summarise(&o, &varied, &selected, &plain);
+        assert!(!has_reported(&plain));
+        // The same records, now with every check required: the far failure
+        // is the item's, and it is clear.
+        assert_eq!(plain[0].items[0].failures.clear, 1);
     }
 
     /// The command's help lists exactly the varied set and the excluded

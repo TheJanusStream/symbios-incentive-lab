@@ -26,7 +26,7 @@ fn check_sized(id: &str, population: u32, days: u32) {
     // on the 95% interval of its per-seed effect at full size, which 4 seeds
     // cannot settle. A check the model is known to fail (docs/model.md,
     // section 16) is reported by the runner but not required here.
-    for r in results.iter().filter(|r| !r.known_limit) {
+    for r in results.iter().filter(|r| r.required()) {
         assert!(
             r.passed,
             "{}: {} has effect {} (sd {}) against threshold {}",

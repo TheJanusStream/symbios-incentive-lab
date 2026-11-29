@@ -19,7 +19,8 @@
 //!   flagged posts, no reshares, a penalty on posts by the viewer's own
 //!   group, or the chronological feed of their in-network posts). Each
 //!   participant's use of the platform and exposure are logged over the
-//!   experiment's days.
+//!   experiment's days, and their time on the platform over the 7 days
+//!   before is kept as their baseline (lab #62).
 //!
 //! In a placebo run the participants and the groups are drawn the same way,
 //! but nobody is treated. The experiments' state lives on the truth side of
@@ -184,7 +185,7 @@ struct Participant {
     /// Informedness at the start of the first day.
     start_informedness: f32,
     /// Mean daily time on the platform over the 7 days before the first day
-    /// (notifications-off experiment; 0 otherwise).
+    /// (notifications-off experiment and feed experiment; 0 otherwise).
     base_dwell: f32,
     /// Mean sessions a day over the same days (likewise).
     base_sessions: f32,
@@ -336,6 +337,13 @@ impl Experiment {
         sample_sd(&values)
     }
 
+    /// Standard deviation of a quantity over the participants assigned to
+    /// the treated group; `None` with fewer than two of them or no spread.
+    fn assigned_sd(&self, of: impl Fn(&Participant) -> f32) -> Option<f64> {
+        let values: Vec<f64> = self.assigned().map(|(_, p)| f64::from(of(p))).collect();
+        sample_sd(&values)
+    }
+
     /// Standard deviation of the participants' wellbeing at the start of the
     /// first day.
     fn start_sd(&self) -> Option<f64> {
@@ -430,11 +438,11 @@ fn configured(config: &Config) -> Option<Setup> {
 /// Start of a day, before anything happens: on the experiment's first day,
 /// finds the eligible users and assigns each to the treated group with the
 /// configured chance, on the experiment stream keyed on the person and the
-/// day. A placebo run draws the same. A notifications-off experiment also
-/// turns each participant's usage over the 7 days before into their
-/// baseline. On the first day after a break that ends before the run, the
-/// break is over. Without an experiment, or on any other day, it draws
-/// nothing.
+/// day. A placebo run draws the same. A notifications-off experiment and a
+/// feed experiment also turn each participant's usage over the 7 days before
+/// into their baseline. On the first day after a break that ends before the
+/// run, the break is over. Without an experiment, or on any other day, it
+/// draws nothing.
 pub(crate) fn begin_day(world: &mut World, ctx: &DayCtx) {
     let Some(setup) = configured(ctx.config) else {
         return;
@@ -448,7 +456,10 @@ pub(crate) fn begin_day(world: &mut World, ctx: &DayCtx) {
         return;
     }
     let baseline = std::mem::take(&mut world.truth.baseline_usage);
-    let days = f64::from(NOTIFICATIONS_OFF_BASELINE_DAYS);
+    // The baseline covers the 7 days before the first day: always for a
+    // notifications-off experiment, which validation leaves that week, and
+    // every day before the first for a feed experiment that starts sooner.
+    let days = f64::from(baseline_days(setup));
     let participants = world
         .people
         .iter()
@@ -498,10 +509,11 @@ pub(crate) fn begin_day(world: &mut World, ctx: &DayCtx) {
 /// notifications-off experiment adds the day's time on the platform and
 /// sessions of every individual to the baseline over the 7 days before its
 /// first day, and to the usage since then from the first day on. A feed
-/// experiment adds every individual's use and exposure from its first day
-/// on. A break that ends before the run takes its measures on its last day
-/// and logs the usage from the day after. Draws nothing; without an
-/// experiment it does nothing.
+/// experiment adds every individual's time on the platform to the same
+/// baseline before its first day (lab #62), and their use and exposure from
+/// its first day on. A break that ends before the run takes its measures on
+/// its last day and logs the usage from the day after. Draws nothing;
+/// without an experiment it does nothing.
 pub(crate) fn end_day(world: &mut World, ctx: &DayCtx) {
     let Some(setup) = configured(ctx.config) else {
         return;
@@ -509,7 +521,9 @@ pub(crate) fn end_day(world: &mut World, ctx: &DayCtx) {
     match setup.kind {
         Kind::NotificationsOff => log_notifications_off(world, ctx, setup),
         Kind::Feed(_) => {
-            if let Some(e) = world.truth.experiment.as_mut() {
+            if ctx.day < setup.first_day {
+                log_baseline(world, ctx, setup);
+            } else if let Some(e) = world.truth.experiment.as_mut() {
                 e.exposure.resize(world.people.len(), Exposure::default());
                 for (exposure, person) in e.exposure.iter_mut().zip(&world.people) {
                     exposure.add_day(person);
@@ -538,24 +552,42 @@ pub(crate) fn end_day(world: &mut World, ctx: &DayCtx) {
     }
 }
 
-/// A notifications-off experiment's log: the baseline over the 7 days
-/// before its first day, the usage since then from the first day on.
-fn log_notifications_off(world: &mut World, ctx: &DayCtx, setup: Setup) {
+/// Days of an experiment's baseline: the 7 before its first day, or every
+/// day before it when there are fewer; at least 1.
+fn baseline_days(setup: Setup) -> u32 {
+    NOTIFICATIONS_OFF_BASELINE_DAYS.min(setup.first_day).max(1)
+}
+
+/// The baseline log of a notifications-off experiment or a feed experiment:
+/// on each of the 7 days before its first day, adds the day that just ended
+/// for every individual; on any other day it does nothing. Measurement
+/// only: it reads the day's accumulators and draws nothing.
+fn log_baseline(world: &mut World, ctx: &DayCtx, setup: Setup) {
     let baseline_from = setup
         .first_day
         .saturating_sub(NOTIFICATIONS_OFF_BASELINE_DAYS);
-    let log = if ctx.day >= setup.first_day {
-        match world.truth.experiment.as_mut() {
-            Some(e) => &mut e.usage,
-            None => return,
-        }
-    } else if ctx.day >= baseline_from {
-        &mut world.truth.baseline_usage
-    } else {
+    if ctx.day < baseline_from || ctx.day >= setup.first_day {
         return;
-    };
+    }
+    let log = &mut world.truth.baseline_usage;
     log.resize(world.people.len(), Usage::default());
     for (usage, person) in log.iter_mut().zip(&world.people) {
+        usage.add_day(person);
+    }
+}
+
+/// A notifications-off experiment's log: the baseline over the 7 days
+/// before its first day, the usage since then from the first day on.
+fn log_notifications_off(world: &mut World, ctx: &DayCtx, setup: Setup) {
+    if ctx.day < setup.first_day {
+        log_baseline(world, ctx, setup);
+        return;
+    }
+    let Some(e) = world.truth.experiment.as_mut() else {
+        return;
+    };
+    e.usage.resize(world.people.len(), Usage::default());
+    for (usage, person) in e.usage.iter_mut().zip(&world.people) {
         usage.add_day(person);
     }
 }
@@ -823,7 +855,7 @@ pub(crate) fn notifications_off_sds(world: &World, ctx: &DayCtx) -> [f32; 3] {
 }
 
 /// Number of a feed experiment's measures.
-pub(crate) const FEED_MEASURES: usize = 35;
+pub(crate) const FEED_MEASURES: usize = 36;
 
 /// A feed experiment's measures on the run's last day, over the
 /// experiment's days, for everyone assigned to the treated group, leavers
@@ -858,7 +890,14 @@ pub(crate) const FEED_MEASURES: usize = 35;
 ///   the middle fifth's impressions, those a followed account's reshare
 ///   brought and the recommended ones, then the impressions of bot posts
 ///   and of them the reshared and the recommended ones. The direct
-///   in-network items are the rest.
+///   in-network items are the rest;
+/// - the standard deviation across the treated group of each member's mean
+///   daily time on the platform over the 7 days before the first day (every
+///   day before it in a run that starts the experiment sooner), fact 7's
+///   baseline: the scale of the group's time change in standard deviations,
+///   the unit the field reports it in (lab #62). A real run and its placebo
+///   share it, since they are identical until the first day and assign the
+///   same people.
 ///
 /// In that order. The paired comparison of a real run and its placebo is
 /// the experiment's effect on the same people. Each NaN on every other day,
@@ -1011,6 +1050,7 @@ pub(crate) fn feed_measures(world: &World, ctx: &DayCtx) -> [f32; FEED_MEASURES]
         per_viewer_day(sources.bot),
         per_viewer_day(sources.bot_reshared),
         per_viewer_day(sources.bot_recommended),
+        sds(e.assigned_sd(|p| p.base_dwell)),
     ]
 }
 
@@ -1649,6 +1689,7 @@ mod tests {
         MetricId::FeedExperimentBotImpressions,
         MetricId::FeedExperimentBotReshared,
         MetricId::FeedExperimentBotRecommended,
+        MetricId::FeedExperimentDwellSd,
     ];
 
     #[test]
@@ -1996,6 +2037,14 @@ mod tests {
             s.affective_polarisation = if i % 3 == 0 { 0.2 } else { 0.5 };
             s.informedness = if i % 4 == 0 { 0.3 } else { 0.7 };
         }
+        // The baseline week as `end_day` sums it: person i spent 7 (i % 5)
+        // in all, a mean daily time of i % 5.
+        world.truth.baseline_usage = (0..world.population())
+            .map(|i| Usage {
+                dwell: 7.0 * (i % 5) as f64,
+                sessions: 7,
+            })
+            .collect();
         begin_day(
             &mut world,
             &DayCtx {
@@ -2003,6 +2052,7 @@ mod tests {
                 day: 20,
             },
         );
+        assert!(world.truth.baseline_usage.is_empty(), "the baseline moved");
         let e = world.truth.experiment.as_mut().expect("started");
         // Over the 10 days each assigned person but the first spends 20
         // units of time, takes 30 actions, sees 40 items (4 toxic, 2
@@ -2103,6 +2153,15 @@ mod tests {
         // of the half 4 reshared and 6 recommended, of the tenth 1 and 2, of
         // the middle fifth 2 and 3; 5 bot posts, 1 reshared, 3 recommended.
         expected.extend([4.0, 6.0, 1.0, 2.0, 2.0, 3.0, 5.0, 1.0, 3.0].map(|n| n / 10.0 * active));
+        // The spread of the treated's baseline daily time, i % 5 for person
+        // i, over the treated alone: their sample standard deviation.
+        let base: Vec<f64> = e.assigned().map(|(i, _)| (i % 5) as f64).collect();
+        let base_mean = base.iter().sum::<f64>() / base.len() as f64;
+        let base_sd = (base.iter().map(|b| (b - base_mean).powi(2)).sum::<f64>()
+            / (base.len() - 1) as f64)
+            .sqrt();
+        assert!(base_sd > 1.0 && base_sd < 2.0, "{base_sd}");
+        expected.push(base_sd);
         assert_eq!(expected.len(), FEED_MEASURES);
         for (k, (got, want)) in m.iter().zip(expected).enumerate() {
             if want.is_nan() {
@@ -2125,6 +2184,119 @@ mod tests {
                 .all(|v| v.is_nan())
         );
         assert!(break_change(&world, &last).is_nan() && post_break_dwell(&world, &last).is_nan());
+    }
+
+    /// The standard deviation of the treated's baseline time on a
+    /// hand-checkable case (lab #62): three treated people with a mean daily
+    /// time of 1, 2 and 6 have a sample standard deviation of sqrt 7, and
+    /// the people who are not treated do not count.
+    #[test]
+    fn the_time_sd_is_the_spread_of_the_treated_alone() {
+        let participant = |assigned: bool, base_dwell: f32| {
+            Some(Participant {
+                assigned,
+                start_wellbeing: 0.5,
+                start_polarisation: 0.5,
+                start_informedness: 0.5,
+                base_dwell,
+                base_sessions: 1.0,
+            })
+        };
+        let mut e = Experiment {
+            kind: Kind::Feed(PENALTY),
+            participants: vec![
+                participant(true, 1.0),
+                participant(false, 100.0),
+                None,
+                participant(true, 2.0),
+                participant(true, 6.0),
+                participant(false, 0.0),
+            ],
+            ..Experiment::default()
+        };
+        // Mean 3; squared deviations 4 + 1 + 9 = 14, over n - 1 = 2.
+        let sd = e.assigned_sd(|p| p.base_dwell).expect("spread");
+        assert!((sd - 7f64.sqrt()).abs() < 1e-12, "{sd}");
+        // Everyone counts in the participants' spread, which it is not.
+        let all = e.participants_sd(|p| p.base_dwell).expect("spread");
+        assert!(all > 40.0, "{all}");
+        // No spread, or fewer than two treated: no standard deviation.
+        e.participants[4] = participant(true, 2.0);
+        e.participants[0] = participant(true, 2.0);
+        assert!(e.assigned_sd(|p| p.base_dwell).is_none());
+        e.participants.truncate(1);
+        assert!(e.assigned_sd(|p| p.base_dwell).is_none());
+    }
+
+    /// A feed experiment keeps each participant's mean daily time over the
+    /// week before its first day, as a notifications-off experiment does,
+    /// and over every day before it when it starts within the first week;
+    /// its time SD is the spread of the treated's, the same in a real run
+    /// and its placebo, and it changes nothing else (lab #62).
+    #[test]
+    fn a_feed_experiment_keeps_the_baseline_time_of_the_week_before() {
+        for (run_days, days, baseline, share) in [(30, 10, 7u32, 0.5), (12, 8, 4, 1.0)] {
+            let mut config = feed_config(PENALTY, share, false);
+            config.run.days = run_days;
+            if let Some(f) = config.run.feed_experiment.as_mut() {
+                f.days = days;
+            }
+            let first_day = run_days - days;
+            let mut sim = Simulation::new(config.clone()).expect("valid");
+            let n = sim.world().population();
+            let mut dwell = vec![0.0f64; n];
+            for day in 0..=first_day {
+                sim.step().expect("a day");
+                let world = sim.world();
+                if day < first_day - baseline {
+                    assert!(world.truth.baseline_usage.is_empty(), "day {day}");
+                } else if day < first_day {
+                    for (i, p) in world.people.iter().enumerate() {
+                        dwell[i] += f64::from(p.state.today.dwell);
+                    }
+                }
+            }
+            let world = sim.world();
+            assert!(world.truth.baseline_usage.is_empty(), "the baseline moved");
+            let e = world.truth.experiment.as_ref().expect("started");
+            let mut treated = Vec::new();
+            for (i, p) in e.participants.iter().enumerate() {
+                let Some(p) = p else {
+                    continue;
+                };
+                let mean = dwell[i] / f64::from(baseline);
+                assert!((f64::from(p.base_dwell) - mean).abs() < 1e-3, "person {i}");
+                if p.assigned {
+                    treated.push(f64::from(p.base_dwell));
+                }
+            }
+            assert!(treated.len() > 5, "{} treated", treated.len());
+            let expected = sample_sd(&treated).expect("spread");
+            let last = |config: Config| {
+                let mut sim = Simulation::new(config).expect("valid");
+                sim.run_to_end();
+                sim.history().last().expect("days").clone()
+            };
+            let real = last(config.clone());
+            let sd = real.get(MetricId::FeedExperimentDwellSd);
+            assert!((f64::from(sd) - expected).abs() < 1e-4, "{sd}, {expected}");
+            let mut placebo = config.clone();
+            if let Some(f) = placebo.run.feed_experiment.as_mut() {
+                f.placebo = true;
+            }
+            let placebo = last(placebo);
+            assert_eq!(placebo.get(MetricId::FeedExperimentDwellSd), sd);
+            // The placebo still matches a run without the experiment in
+            // every metric that needs none: the log moves nothing.
+            let mut plain = config.clone();
+            plain.run.feed_experiment = None;
+            let plain = last(plain);
+            for id in MetricId::all().filter(|id| !id.needs_experiment()) {
+                let (a, b) = (placebo.get(id), plain.get(id));
+                assert!(a == b || (a.is_nan() && b.is_nan()), "{id:?}: {a}, {b}");
+            }
+            assert!(plain.get(MetricId::FeedExperimentDwellSd).is_nan());
+        }
     }
 
     /// The reach measures on a hand-checkable case: two treated viewers,

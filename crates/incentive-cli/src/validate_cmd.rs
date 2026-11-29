@@ -13,7 +13,9 @@ use incentive_core::{
 use serde_json::json;
 
 use crate::error::CliError;
-use crate::facts_cmd::{RATIO_CONVENTION, interval_text, scale_text, tally, verdict};
+use crate::facts_cmd::{
+    RATIO_CONVENTION, interval_text, reported_line, scale_text, tally, verdict,
+};
 use crate::report::{self, table};
 use crate::runs;
 
@@ -109,7 +111,7 @@ pub fn run_validate(
                 format!("{:.4}", r.spread),
                 interval_text(r, 4),
                 r.bound.text(),
-                verdict(r.verdict, r.known_limit),
+                verdict(r),
                 raw_text(raw),
                 scale_text(r),
                 format!("{:.4}", e.effect),
@@ -123,7 +125,7 @@ pub fn run_validate(
                 r.spread,
                 interval_text(r, 4),
                 r.bound.text(),
-                verdict(r.verdict, r.known_limit),
+                verdict(r),
                 raw_text(raw),
                 scale_text(r),
                 e.effect,
@@ -189,6 +191,10 @@ pub fn run_validate(
     );
     let closing = closing_text(&judged);
     outln!("\n{closing}");
+    let reported = reported_line(&judged);
+    if let Some(line) = &reported {
+        outln!("{line}");
+    }
     let dose_lines = dose_lines(&doses);
     for line in &dose_lines {
         outln!("{line}");
@@ -218,6 +224,7 @@ pub fn run_validate(
             &selected,
             &md_rows,
             &closing,
+            reported.as_deref(),
             &dose_lines,
             &other_lines,
         ),
@@ -299,6 +306,7 @@ fn markdown(
     selected: &[&Validation],
     rows: &str,
     closing: &str,
+    reported: Option<&str>,
     dose_lines: &[String],
     other_lines: &[String],
 ) -> String {
@@ -334,6 +342,9 @@ fn markdown(
     );
     md.push_str(rows);
     let _ = writeln!(md, "\n{}\n", wrap(closing, "", ""));
+    if let Some(line) = reported {
+        let _ = writeln!(md, "{}\n", wrap(line, "", ""));
+    }
     if !dose_lines.is_empty() {
         md.push_str("## Doses\n\n");
         for line in dose_lines {
@@ -433,6 +444,7 @@ mod tests {
             passed: true,
             verdict: Verdict::Pass,
             known_limit: false,
+            reported_only: false,
             scale,
         };
         assert_eq!(scale_text(&result(Some(0.08123))), "0.0812");

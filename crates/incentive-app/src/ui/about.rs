@@ -15,17 +15,20 @@ pub const FACTS: [(&str, &str); 7] = [
     (
         "Engagement ranking amplifies divisive content that people do not value. Against a \
          chronological feed, the engagement ranking shows more outrage, and what it shows is \
-         worth less to people on reflection. The extra outrage showed in every world tried; its \
-         size varied.",
+         worth less to people on reflection. The extra outrage showed in every world tried, but \
+         its size is the model's own: here the engagement ranking shows about nine times the \
+         outrage of a chronological feed, where audits of real feeds found up to about twice as \
+         much.",
         "Milli et al. (2025), an audit of Twitter's ranking, PNAS Nexus",
     ),
     (
         "Social reward teaches outrage. Under engagement ranking the share of outrage posts rises \
-         over time. Here authors also pick up the tone of what they read, and that drives most \
-         of the rise: when authors do not learn from likes, the share still rises by about a \
-         third as much, and without that contagion it rises by only a little over a third as \
-         much, mostly learned from likes. How much of the rise comes from likes varies widely \
-         from world to world.",
+         over time. Here authors also pick up the tone of what they read. Learning from likes \
+         alone still raises the share, by a little over a third as much as both together; \
+         picking up the tone alone raises it by about a third as much; the rest of the rise \
+         comes from the two reinforcing each other. How much of the rise comes from likes varies \
+         widely from world to world. The field results the model was not tuned on are matched \
+         just as well when authors learn nothing at all, so none of them tests this.",
         "Brady et al. (2021), Science Advances",
     ),
     (
@@ -33,10 +36,13 @@ pub const FACTS: [(&str, &str); 7] = [
          The same study found more content from untrustworthy sources in chronological feeds, \
          and less incivility by tens of percent. Switch the same people from a ranked feed to a \
          chronological one here, as the study did, and both directions agree: about four fifths \
-         more misinformation and about a third less toxicity. Run as a separate platform from \
-         the start, as in Compare, a chronological feed shows less of both. The shifts in time \
-         and exposure survived most plausible worlds tried, the steady polarisation fewer than \
-         half.",
+         more misinformation and about a third less toxicity, while their polarisation changes \
+         by less than the study's margin of error. Most of that extra misinformation rests on a \
+         flaw found in this version, which puts the bots' posts first among those written on \
+         the same day: with a neutral order, and nothing else changed, it is under a tenth. Run \
+         as a separate platform from the start, as in Compare, a chronological feed shows less \
+         of both. The shifts in time and exposure survived most plausible worlds tried, the \
+         steady polarisation fewer than half.",
         "Guess et al. (2023), Facebook and Instagram in the 2020 US election, Science",
     ),
     (
@@ -52,9 +58,11 @@ pub const FACTS: [(&str, &str); 7] = [
     (
         "Leaving the platform makes people slightly happier. People who stay off a realistic \
          ranked feed for five weeks end up a little happier than those who stay on. The value \
-         the model puts on time was set so that it reproduces the size of this effect. Change \
-         other assumptions a little and the effect often misses that size: it sits on a knife \
-         edge.",
+         the model puts on time was set so that it reproduces the size of this effect with \
+         2,000 people. Change other assumptions a little and the effect often misses that size: \
+         it sits on a knife edge. With the 1,000 people the browser starts with it is about \
+         zero, with 4,000 about twice as large, and with a neutral order of the posts written on \
+         the same day (see fact 3) slightly negative.",
         "Allcott et al. (2025), quitting Facebook and Instagram before the 2020 US election, NBER",
     ),
     (
@@ -76,10 +84,14 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
         "Ranking down authors whom many people ask to see less of sounds like letting users steer. \
          Here bot farms file those marks too, against the other side's popular posts. A strong \
          see-less penalty does cut the toxic posts people see to about a fifth, since every post \
-         of a marked author sinks, but it drives people away and harassment, misinformation and \
-         polarisation grow by more, so harm still rises instead of falling. Switch the farms' \
-         brigading off (world assumptions) and the same penalty lowers harm. A preference anyone \
-         can file is a target. In other plausible worlds tried it held about two times in three, \
+         of a marked author sinks, but it drives over a third of the users away, harassment more \
+         than triples, misinformation more than doubles and polarisation creeps up. With 2,000 \
+         people over a year the harm index adds this up to a rise. That sign depends on how the \
+         index weighs its parts, and on the world: with the browser's 1,000 people or after half \
+         a year harm barely moves, and it falls with the farms' brigading off (world \
+         assumptions), with a tenth of the bots, if nobody could leave, or with a neutral order \
+         of the posts written on the same day (see fact 3 above). A preference anyone can file \
+         is a target. In other plausible worlds tried the rise held about three times in five, \
          more often where bots are many.",
     ),
     (
@@ -104,10 +116,12 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
     ),
     (
         "Does the engagement ranking's lead last?",
-        "In the default world its lead grows over the year, but on fewer people: in the last \
-         three months a little over half of society use it, against two thirds for quality and \
-         bridging. Make habits weaker, reputation matter more and harassment drive people away \
-         faster (world assumptions: habit gain 0.01, reputation sensitivity 5, harassment exit 0.15), and the \
+        "In the default world it still draws about a third more engagement than quality and \
+         bridging in the last three months of a year, but on fewer people: then a little over \
+         half of society use it, against two thirds for quality and bridging. Its lead was \
+         larger at half a year, and after two years it is down to about a tenth. Make habits \
+         weaker, reputation matter more and harassment drive people away faster (world \
+         assumptions: habit gain 0.01, reputation sensitivity 5, harassment exit 0.15), and the \
          lead reverses: by the end of the year the calmer design draws more engagement. Whether \
          it lasts depends mostly on how fast habits form and how much people follow the crowd.",
     ),
@@ -124,8 +138,9 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
         "Bot farms file about three tenths of all reports and see-less marks under the engagement \
          ranking, and most of them under quality and bridging. Weighing each report by how often \
          its reporter's earlier reports were upheld does not stop the filing but takes away much \
-         of its effect: under quality and bridging, harassment falls by nearly three quarters. It survived \
-         nearly every plausible world tried, as long as bot farms file reports.",
+         of its effect: under quality and bridging, harassment falls by nearly three quarters in \
+         the first year. It survived nearly every plausible world tried, as long as bot farms \
+         file reports; in the second year the gain mostly fades.",
     ),
     (
         "Does the survey tell the platform how people are doing?",
@@ -247,17 +262,33 @@ pub fn show(ui: &mut Ui) {
                 "This is a toy model for building intuition, not a forecast of any real \
                  platform. Its people are simple, its effect sizes are starting values grounded \
                  in a handful of studies, and it has no advertisers, regulators or competitors. \
-                 Checked against field studies it was not tuned on, it gets about two thirds \
-                 of the results right; tried in hundreds of worlds with other plausible \
-                 assumptions, most of its directions hold while many of its sizes move.",
+                 Its numbers are for 2,000 people over a simulated year; a few results change \
+                 with the size, and the browser version starts with 1,000.",
+            );
+            paragraph(
+                ui,
+                "Checked against 21 results of field studies it was not tuned on, scored as those \
+                 checks were first set down, it matches 13, misses 6 and is undecided on 2. Of \
+                 the 14 that are real tests, not values the model was set to match, it passes 8, \
+                 five of them only on the direction of an effect or on its being small, and one \
+                 of those five fails when measured in the study's own unit. All eight come out the \
+                 same when authors learn nothing and when nobody leaves, so they do not test those \
+                 parts of the model. Tried in hundreds of worlds with other plausible \
+                 assumptions, most of its directions hold while many of its sizes move. A flaw \
+                 found in this version puts the bots' posts first among those written on the same \
+                 day, which inflates the bots' share of what people read; the findings below that \
+                 depend on it say so.",
             );
             paragraph(
                 ui,
                 "One run is one possible history; a different seed gives a different one. Claims \
-                 need several seeds: use Check on 8 seeds in Compare, which runs seeds 9 to 16 \
-                 that the Atlas searches never picked designs on, and Confirm on 8 seeds in \
-                 Scenarios, which says pass, fail or undecided once the differences between seeds \
-                 are taken into account. A ~ beside a number means it was still moving at the end \
+                 need several seeds: use Check on 8 seeds in Compare, which runs seeds 9 to 16, \
+                 seeds the Atlas searches never ran on, and Confirm on 8 seeds in Scenarios, which \
+                 says pass, fail or undecided once the differences between seeds are taken into \
+                 account. Two designs were picked from the searches' finds by their results on \
+                 seeds 9 to 16, the preset Most engaging design found and Design 34 of the Atlas; \
+                 on seeds no run had used they gave the same picture. A ~ beside a number means it \
+                 was still moving at the end \
                  of the run, so a longer or shorter run could change it. For confidence intervals \
                  on any metric, many seeds and sweeps of a lever, use the command-line runner in \
                  the repository (`incentive compare`, `incentive sweep`).",

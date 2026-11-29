@@ -205,7 +205,10 @@ fn seed_check(ui: &mut Ui, lab: &mut Lab) {
     );
     ui.label(
         RichText::new(format!(
-            "Seeds {seeds} are fresh: the searches behind the Atlas never picked a design on them."
+            "The searches behind the Atlas never ran on seeds {seeds}. Two designs were picked \
+             from their finds by their results on these seeds, the preset Most engaging design \
+             found and Design 34 of the Atlas; on seeds no run had used, both gave the same \
+             picture."
         ))
         .small()
         .strong(),

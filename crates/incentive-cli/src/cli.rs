@@ -188,7 +188,10 @@ pub enum Command {
     /// reports its effect with the standard deviation across seeds, the 95%
     /// interval, the band, the verdict and the raw (unscaled) change; V1 and
     /// V3 also report their doses, the manipulation checks fixed by
-    /// calibration.
+    /// calibration. V1's time check has a second row in standard deviations
+    /// of the treated's daily time, the unit the field reports it in: added
+    /// post hoc, so it is marked "(reported)", judged and shown but not
+    /// counted among the required checks (lab #62).
     Validate {
         /// Number of seeds, paired across variants.
         #[arg(long, default_value_t = 8)]
@@ -320,6 +323,13 @@ pub enum Command {
         /// Local mode: the half-width of the factor's range, 0 to 1.
         #[arg(long, default_value_t = 0.25)]
         jitter: f64,
+        /// Assignments applied in every world, the default world included,
+        /// to the world's configuration after its sampled assumptions and
+        /// before each variant's own change, `path=value`, for example
+        /// `world.habit_gain=0`: a condition that holds in every world and
+        /// wins over a sampled value of the same path (lab #58).
+        #[arg(long = "set", value_name = "PATH=VALUE")]
+        set: Vec<String>,
         /// Output directory (default: the repository's
         /// `exports/robustness/<mode>-<sample-seed>`, with -documented or
         /// -plausible for global mode on those ranges).

@@ -19,9 +19,11 @@ use batch::{ScenarioConfirm, SeedCheck};
 use runner::Runner;
 
 /// Seeds of the compare mode's multi-seed check: 9 to 16, which the
-/// searches behind the Atlas never selected designs on (they search on
-/// seeds 1 and 2), so an atlas design cannot pass the check by the luck of
-/// the seeds it was picked on.
+/// searches behind the Atlas never ran on (they search on seeds 1 and 2), so
+/// a design cannot pass the check by the luck of the seeds the search found
+/// it on. Two designs were chosen among the finds by full-size runs on these
+/// seeds, the `max-engagement` preset and Design 34 (headline claim H9); on
+/// seeds 17 to 48 they gave the same picture (docs/model.md, 13.7).
 pub const CHECK_SEEDS: [u64; 8] = [9, 10, 11, 12, 13, 14, 15, 16];
 /// Seeds of a scenario's confirmation, as `incentive scenario` runs it.
 pub const CONFIRM_SEEDS: [u64; 8] = [1, 2, 3, 4, 5, 6, 7, 8];

@@ -1030,7 +1030,7 @@ pub fn report(
                 crate::facts_cmd::interval_text(&r, 3),
                 r.bound.text(),
                 crate::facts_cmd::means_text(r.passed).to_string(),
-                crate::facts_cmd::verdict(r.verdict, r.known_limit).to_lowercase(),
+                crate::facts_cmd::verdict(&r).to_lowercase(),
             ]);
             all_results.push(r);
         }

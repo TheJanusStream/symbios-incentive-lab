@@ -8,7 +8,10 @@
 //! report (`incentive report`): the summary window, the last 30% of the run
 //! (110 days of 365), unless the claim names days. The bands were fixed by
 //! the owner before the claims were run across worlds (lab #31); a band
-//! open on one side uses a large finite bound.
+//! open on one side uses a large finite bound. H9, coexistence, joined them
+//! with lab #59: its bands were fixed with its default-world values and a
+//! review's runs known, so like H1 to H8 it is an in-sample claim, and its
+//! test is how often it holds in worlds no run had seen.
 //!
 //! Each variant replaces the design with its preset's and keeps the run, the
 //! population and the world of the configuration it starts from, so a claim
@@ -17,12 +20,12 @@
 use crate::config::{Config, DesignLevers};
 use crate::facts::{Check, Effect, Fact, Judge, Measure, Variant, check};
 use crate::metrics::MetricId;
-use crate::presets::quality_bridging;
+use crate::presets::{coexistence_design, max_engagement, quality_bridging};
 
 /// The bound standing in for infinity in a band open on one side.
 const OPEN: f32 = 1.0e9;
 
-/// Every headline claim, H1 to H8, in the order of lab #31.
+/// Every headline claim: H1 to H8 in the order of lab #31, then H9 (lab #59).
 pub fn headline_claims() -> &'static [Fact] {
     &CLAIMS
 }
@@ -44,6 +47,24 @@ fn qb() -> DesignLevers {
     design
 }
 
+/// The most engaging design found, the max-engagement preset (front design
+/// 64 of the Pareto atlas, docs/model.md, 13.7).
+const MAX: Variant = Variant {
+    label: "most engaging design found",
+    apply: |c| {
+        c.design = DesignLevers::default();
+        max_engagement(&mut c.design);
+    },
+};
+/// H9's coexistence design, front design 34 of the same atlas (lab #59).
+const COEXISTENCE: Variant = Variant {
+    label: "front design 34 of the atlas",
+    apply: |c| {
+        c.design = DesignLevers::default();
+        coexistence_design(&mut c.design);
+    },
+};
+
 /// The engagement ranking with a change on top.
 fn er_with(c: &mut Config, change: fn(&mut DesignLevers)) {
     c.design = DesignLevers::default();
@@ -59,7 +80,7 @@ const fn summary(label: &'static str, id: MetricId, effect: Effect, low: f32, hi
     )
 }
 
-const CLAIMS: [Fact; 8] = [
+const CLAIMS: [Fact; 9] = [
     Fact {
         id: "H1",
         title: "A calmer feed cuts harm far more than engagement",
@@ -251,6 +272,48 @@ const CLAIMS: [Fact; 8] = [
             OPEN,
         )],
     },
+    // Coexistence (lab #59): the bands are those of the issue, fixed before
+    // any run of the claim across worlds, with the default world's values
+    // known. It runs on the base seed tier.
+    Fact {
+        id: "H9",
+        title: "A design found by search keeps most of the most engaging design's engagement at a fraction \
+            of its harm, and beats the engagement ranking on both",
+        reference: "docs/model.md 13.7; lab #59, default world on seeds 9 to 16: 0.84 of the most engaging \
+            design's engagement index at 0.21 of its harm index, 1.40 times the engagement ranking's \
+            engagement index at 0.26 of its harm index",
+        variants: &[ER, MAX, COEXISTENCE],
+        checks: &[
+            summary(
+                "engagement index, design 34 / most engaging design",
+                MetricId::EngagementIndex,
+                Effect::Ratio { a: 2, b: 1 },
+                0.75,
+                OPEN,
+            ),
+            summary(
+                "harm index, design 34 / most engaging design",
+                MetricId::HarmIndex,
+                Effect::Ratio { a: 2, b: 1 },
+                -OPEN,
+                0.5,
+            ),
+            summary(
+                "engagement index, design 34 / engagement ranking",
+                MetricId::EngagementIndex,
+                Effect::Ratio { a: 2, b: 0 },
+                1.0,
+                OPEN,
+            ),
+            summary(
+                "harm index, design 34 / engagement ranking",
+                MetricId::HarmIndex,
+                Effect::Ratio { a: 2, b: 0 },
+                -OPEN,
+                1.0,
+            ),
+        ],
+    },
 ];
 
 #[cfg(test)]
@@ -263,11 +326,11 @@ mod tests {
     #[test]
     fn claims_are_well_formed() {
         let claims = headline_claims();
-        assert_eq!(claims.len(), 8);
+        assert_eq!(claims.len(), 9);
         for (i, claim) in claims.iter().enumerate() {
             assert_eq!(claim.id, format!("H{}", i + 1));
             assert!(claim.variants.len() >= 2 && !claim.checks.is_empty());
-            assert!(claim.checks.iter().all(|c| !c.known_limit));
+            assert!(claim.checks.iter().all(Check::required));
         }
     }
 
@@ -298,6 +361,101 @@ mod tests {
             h7[1].design.w_quality,
             expected("quality-bridging").w_quality
         );
+    }
+
+    /// H9 as lab #59 states it: the engagement ranking, the most engaging
+    /// design found and front design 34 of the atlas, in any world; four
+    /// ratios of design 34 on the summary window, engagement at least 0.75
+    /// and harm at most 0.5 of the most engaging design's, engagement at
+    /// least 1 and harm at most 1 of the engagement ranking's.
+    #[test]
+    fn h9_is_the_coexistence_claim_of_lab_59() {
+        let h9 = &headline_claims()[8];
+        assert_eq!(h9.id, "H9");
+        assert_eq!(
+            h9.title,
+            "A design found by search keeps most of the most engaging design's engagement at a fraction \
+             of its harm, and beats the engagement ranking on both"
+        );
+        let mut base = Config::default();
+        base.world.outrage_appeal = 2.0;
+        base.population.bot_share = 0.01;
+        let run = FactRun {
+            seeds: vec![3],
+            population: 300,
+            days: 20,
+        };
+        let configs = h9.configs_from(&base, &run, 3);
+        assert_eq!(configs.len(), 3);
+        let preset_design = |id: &str| preset(id).map(|p| p.design()).expect("a preset");
+        assert_eq!(configs[0].design, DesignLevers::default());
+        assert_eq!(configs[0].design, preset_design("engagement-maximiser"));
+        assert_eq!(configs[1].design, preset_design("max-engagement"));
+        let mut design = DesignLevers::default();
+        coexistence_design(&mut design);
+        assert_eq!(configs[2].design, design);
+        // The third design is its own: no preset, and valid in the world.
+        for p in crate::presets::presets() {
+            assert_ne!(p.design(), configs[2].design, "{}", p.id);
+        }
+        for c in &configs {
+            assert!(c.validate().is_ok(), "{:?}", c.validate());
+            assert_eq!((&c.world, &c.population), (&base.world, &base.population));
+            assert_eq!(
+                (c.run.seed, c.run.population_size, c.run.days),
+                (3, 300, 20)
+            );
+        }
+        // A variant replaces the whole design, whatever the base holds.
+        base.design.chronological = true;
+        assert_eq!(
+            h9.configs_from(&base, &run, 3),
+            configs_with_base(&configs, &base)
+        );
+        let expected = [
+            (MetricId::EngagementIndex, 1, 0.75, OPEN),
+            (MetricId::HarmIndex, 1, -OPEN, 0.5),
+            (MetricId::EngagementIndex, 0, 1.0, OPEN),
+            (MetricId::HarmIndex, 0, -OPEN, 1.0),
+        ];
+        assert_eq!(h9.checks.len(), expected.len());
+        for (c, (id, over, low, high)) in h9.checks.iter().zip(expected) {
+            assert!(
+                matches!(c.measure, Measure::Summary(m) if m == id),
+                "{}",
+                c.label
+            );
+            assert!(
+                matches!(
+                    c.judge,
+                    Judge::Band { effect: Effect::Ratio { a: 2, b }, low: l, high: h }
+                        if b == over && l == low && h == high
+                ),
+                "{}: {:?}",
+                c.label,
+                c.judge
+            );
+            assert!(c.required() && c.neutral.is_none() && c.scale.is_none());
+        }
+        // An open end reads as the bound on the other one.
+        let bounds: Vec<String> = [(0.75, OPEN), (-OPEN, 0.5), (1.0, OPEN), (-OPEN, 1.0)]
+            .iter()
+            .map(|&(low, high)| crate::facts::Bound::Between(low, high).text())
+            .collect();
+        assert_eq!(bounds, ["> 0.7500", "< 0.5000", "> 1.0000", "< 1.0000"]);
+    }
+
+    /// The configurations with the base's run settings other than the
+    /// design: what a claim's variants give from a base with another design.
+    fn configs_with_base(configs: &[Config], base: &Config) -> Vec<Config> {
+        configs
+            .iter()
+            .map(|c| Config {
+                design: c.design.clone(),
+                run: c.run.clone(),
+                ..base.clone()
+            })
+            .collect()
     }
 
     /// The summary measure is the summary's own value, so the claims read

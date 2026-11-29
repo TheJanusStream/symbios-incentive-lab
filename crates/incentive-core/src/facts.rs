@@ -41,6 +41,13 @@ pub(crate) enum Measure {
     Days(MetricId, u32, u32),
     /// The value on the run's last day.
     Last(MetricId),
+    /// The value on the run's last day in units of another metric's value
+    /// there: the first over the second, for a quantity whose standard
+    /// deviation the run holds as a metric of its own (V1's time in the
+    /// field's unit, lab #62). A paired real run and its placebo share that
+    /// standard deviation, so the difference of the two is the change in
+    /// standard deviations.
+    LastOver(MetricId, MetricId),
     /// Mean over the run's summary window: the last days that a run with
     /// the default `summary_window` averages in its summary
     /// (`Simulation::summary_days`), so it equals the summary's value.
@@ -81,6 +88,9 @@ impl Measure {
             }
             Self::Days(id, from, to) => mean(id, from as usize, to as usize),
             Self::Last(id) => history.last().map_or(f32::NAN, |d| d.get(id)),
+            Self::LastOver(id, scale) => history
+                .last()
+                .map_or(f32::NAN, |d| d.get(id) / d.get(scale)),
             Self::Summary(id) => {
                 let window = summary_days(n, RunSettings::default().summary_window);
                 mean(id, n.saturating_sub(window), n)
@@ -153,6 +163,13 @@ pub struct Check {
     /// 16): it is judged and reported like any other, but the tests do not
     /// require it to hold.
     pub known_limit: bool,
+    /// Whether the check is reported beside the required ones without being
+    /// one of them (lab #62): it is judged and shown like any other, but it
+    /// is not required to hold and does not count among the required checks.
+    /// It is no known limit either: nothing says the model must fail it. A
+    /// row added post hoc beside a registered check is one (V1's time in the
+    /// field's unit); inside the crate, `Check::as_reported_only` sets it.
+    pub reported_only: bool,
     /// The value that separates the effect's two directions, or `None` for
     /// the effect's natural neutral: 0 for a difference, a mean, a relative
     /// difference or an elasticity, 1 for a ratio. A mean of a ratio or a
@@ -167,6 +184,21 @@ pub struct Check {
 }
 
 impl Check {
+    /// Whether the check has to hold: it is neither a known limit nor
+    /// reported only. A fact holds when its required checks do
+    /// ([`Fact::holds`]), and the runners count these.
+    pub const fn required(&self) -> bool {
+        !self.known_limit && !self.reported_only
+    }
+
+    /// The same check reported and not required ([`Check::reported_only`]).
+    pub(crate) const fn as_reported_only(self) -> Self {
+        Self {
+            reported_only: true,
+            ..self
+        }
+    }
+
     /// The same check with the metric of the standard deviation its effect
     /// is scaled by, reported as [`CheckResult::scale`].
     pub(crate) const fn with_scale(self, scale: MetricId) -> Self {
@@ -220,14 +252,26 @@ pub struct CheckResult {
     pub verdict: Verdict,
     /// Whether the model is known to fail this check ([`Check::known_limit`]).
     pub known_limit: bool,
+    /// Whether the check is reported and not required
+    /// ([`Check::reported_only`]); left out of JSON when it is not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reported_only: bool,
     /// For an effect in standard deviations, the standard deviation it was
     /// scaled by: the mean over the seeds of the participants' standard
-    /// deviation at the experiment's start, read in the effect's first arm
-    /// (the paired arms share it, since they are identical until the
-    /// experiment starts). `None` for every other effect; left out of JSON
-    /// then.
+    /// deviation at the experiment's start (for V1's time in the field's
+    /// unit, of the treated's daily time in the week before it, lab #62),
+    /// read in the effect's first arm (the paired arms share it, since they
+    /// are identical until the experiment starts). `None` for every other
+    /// effect; left out of JSON then.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scale: Option<f32>,
+}
+
+impl CheckResult {
+    /// Whether the check has to hold ([`Check::required`]).
+    pub const fn required(&self) -> bool {
+        !self.known_limit && !self.reported_only
+    }
 }
 
 /// A check's verdict with the per-seed effects behind it, for callers that
@@ -370,10 +414,11 @@ impl Fact {
             .collect()
     }
 
-    /// Whether the fact holds on the seed means: every check that is not a
-    /// known limit lies within its bound.
+    /// Whether the fact holds on the seed means: every required check, one
+    /// that is neither a known limit nor reported only
+    /// ([`CheckResult::required`]), lies within its bound.
     pub fn holds(results: &[CheckResult]) -> bool {
-        results.iter().filter(|r| !r.known_limit).all(|r| r.passed)
+        results.iter().filter(|r| r.required()).all(|r| r.passed)
     }
 
     /// Runs every variant on every seed, one after the other, and judges them.
@@ -534,6 +579,7 @@ fn judge_detailed(check: &Check, histories: &[Vec<Vec<DailyMetrics>>]) -> CheckD
             passed,
             verdict,
             known_limit: check.known_limit,
+            reported_only: check.reported_only,
             scale,
         },
         per_seed,
@@ -624,6 +670,7 @@ pub(crate) const fn check(label: &'static str, measure: Measure, judge: Judge) -
         measure,
         judge,
         known_limit: false,
+        reported_only: false,
         neutral: None,
         scale: None,
     }
@@ -1094,6 +1141,76 @@ mod tests {
         let r = judge(&c.with_scale(MetricId::BreakWellbeingSd), &h);
         assert!((r.scale.expect("a scale") - 0.2).abs() < 1e-6, "{r:?}");
         assert!((r.effect - 0.3).abs() < 1e-6);
+    }
+
+    /// A measure over another metric reads both on the last day; a check
+    /// reported only is judged like any other, but it is not required, and
+    /// the fact holds without it (lab #62).
+    #[test]
+    fn a_reported_check_is_judged_and_not_required() {
+        // Time 6 and 4 with a standard deviation of 20 in both arms: the
+        // difference is 2 / 20 = 0.1 standard deviations on each seed.
+        let arm = |time: f32| -> Vec<Vec<DailyMetrics>> {
+            (0..3)
+                .map(|_| {
+                    let mut early = DailyMetrics::empty(0);
+                    early.set(MetricId::FeedExperimentDwell, 1000.0);
+                    early.set(MetricId::FeedExperimentDwellSd, 1.0);
+                    let mut day = DailyMetrics::empty(1);
+                    day.set(MetricId::FeedExperimentDwell, time);
+                    day.set(MetricId::FeedExperimentDwellSd, 20.0);
+                    vec![early, day]
+                })
+                .collect()
+        };
+        let h = vec![arm(6.0), arm(4.0)];
+        let measure = Measure::LastOver(
+            MetricId::FeedExperimentDwell,
+            MetricId::FeedExperimentDwellSd,
+        );
+        assert!((measure.of(&h[0][0]) - 0.3).abs() < 1e-6);
+        assert!(measure.of(&[]).is_nan());
+        let outside = super::check(
+            "test",
+            measure,
+            Judge::Band {
+                effect: Effect::Difference { a: 0, b: 1 },
+                low: -0.05,
+                high: 0.004,
+            },
+        )
+        .with_scale(MetricId::FeedExperimentDwellSd);
+        assert!(outside.required() && !outside.reported_only);
+        let reported = outside.as_reported_only();
+        assert!(!reported.required() && reported.reported_only && !reported.known_limit);
+        let r = judge(&reported, &h);
+        assert!((r.effect - 0.1).abs() < 1e-6, "{r:?}");
+        assert_eq!(r.scale, Some(20.0));
+        assert_eq!((r.passed, r.verdict), (false, Verdict::Fail));
+        assert!(r.reported_only && !r.known_limit && !r.required());
+        // The flag changes nothing else about the result.
+        let plain = judge(&outside, &h);
+        assert!(plain.required());
+        assert_eq!(
+            CheckResult {
+                reported_only: false,
+                ..r.clone()
+            },
+            plain
+        );
+        // A fact holds on its required checks alone, as with a known limit.
+        assert!(!Fact::holds(std::slice::from_ref(&plain)));
+        assert!(Fact::holds(std::slice::from_ref(&r)));
+        let limit = CheckResult {
+            known_limit: true,
+            ..plain.clone()
+        };
+        assert!(!limit.required() && Fact::holds(&[limit, r.clone()]));
+        // JSON names the flag only where it is set.
+        let json = serde_json::to_value(&r).unwrap_or_default();
+        assert_eq!(json.get("reported_only"), Some(&serde_json::json!(true)));
+        let json = serde_json::to_value(&plain).unwrap_or_default();
+        assert!(json.get("reported_only").is_none());
     }
 
     #[test]

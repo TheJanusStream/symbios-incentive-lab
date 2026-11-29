@@ -132,6 +132,7 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             days,
             jitter,
             ranges,
+            set,
             out,
         } => robustness::robustness(&robustness::Options {
             mode,
@@ -146,6 +147,7 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             days,
             jitter,
             ranges,
+            set,
             out,
         })?,
     }

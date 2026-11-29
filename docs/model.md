@@ -109,6 +109,8 @@ Each trait is drawn from a Beta distribution with the archetype's mean `m` and c
 - Each initial user follows its offline ties who are users, then accounts drawn by preferential attachment
   (probability proportional to `followers + 1`, Creators weighted 5x) with same-group probability `world.homophily`,
   until it follows `initial_follows` accounts (default 30).
+  The active bots (3.5) are in the pool, each among its group's accounts at weight `followers + 1` and without the
+  Creator weight, so people follow bots from day 0, and joiners do through the same draw (7.4).
 
 ### 3.5 Bots
 
@@ -284,6 +286,10 @@ takes its measures on its last day and logs its group's time on the platform aft
   and a notification-driven one is still charged its interruption cost. In the checking world the candidate pool
   binds, so some of the counted sessions see nothing, the notification-driven ones most often since they come last;
   their share was not measured (13.2).
+- Nothing remembers what a person saw on earlier days. A post is a candidate for the same viewer on every day of
+  its life (6.2), and each showing draws a like, a reply, a share, a belief and a follow afresh; only a report is
+  limited to one per account and post (9.1). "No item is shown twice" holds within a day and no further
+  (section 16).
 - The first session's ranking and draws do not depend on the extra sessions: the feed's order does not depend on its
   length, and the extra sessions draw after the first on the same streams.
 
@@ -293,8 +299,10 @@ For viewer `v`:
 
 - In-network: posts by accounts `v` follows, and reshares by accounts `v` follows (6.6), younger than the post
   lifetime, not removed, not by blocked accounts.
-- If there are more in-network candidates than `round(candidate_cap * (1 - recommended_share))`, keep the most
-  recent. The posts this cuts are not candidates and can still be recommended.
+- If there are more in-network candidates than the in-network cap, keep the most recent. The cap is
+  `round(candidate_cap * (1 - recommended_share))`, 48 at the defaults; a chronological feed gathers no recommended
+  posts, so its cap is the whole `candidate_cap`, 80. The posts this cuts are not candidates and can still be
+  recommended.
 - Out-of-network: `ceil(design.recommended_share * candidate_cap)` posts sampled without replacement from all recent
   posts with probability proportional to `1 + observed engagement` (likes + replies + shares, bot engagement
   included), the platform's "trending" signal. Draws that hit a post already gathered, the viewer's own post, a
@@ -302,6 +310,17 @@ For viewer `v`:
   `recommended_share` 0.4, `candidate_cap` 80. With one session a day a daily active reads about a fifth of a feed's
   candidates; the checking habits world (11) reads about three fifths of them, so its ranking selects less (13.2).
 - A chronological feed (`design.chronological`) uses in-network candidates only, ordered newest first.
+  With its cap of 80, its `candidates_per_feed` (9.1) and its in-network candidate counts (9.2) are not comparable with
+  a ranked feed's.
+- The order within a day. "Most recent" and "newest first" order items by their day, a reshare by the day of the
+  reshare, and items of the same day by post id, descending. Post ids rise in the order of writing, and a day's posts
+  are written by people in ascending index and then by the bots (phase 3 of section 5), so within a day the bots' posts
+  come first, then the posts of people with high indices. The chronological feed and the cut of in-network candidates to
+  the cap both use this order, the cut in every ranked feed too, and the cap binds for nearly every feed of the default
+  design (79.8 of 80 candidates a feed). A followed bot's post of the day is therefore at the top of a chronological
+  feed and is the last thing the cap cuts. This is the shipped behaviour, not a choice of the specification: the model
+  gives a day's posts no time of day (6.8). It is a known defect, recorded with its sizes from a diagnostic build in
+  section 16.
 
 ### 6.3 The platform's predictions (observable)
 
@@ -420,6 +439,8 @@ every day each false post with at least 50 impressions got a note with probabili
 effective from the next day. A viewer's feed is built once a day, before the day's sessions, and within a day the
 viewers come in the order of their index, not of their times of day, so the 50-impression condition counts the
 impressions made when the viewer's feed is built.
+Only the viewers have a time of day: every post of a day is created at its start, and feeds order a day's posts by post
+id (6.2).
 
 A limit: the model does not front-load engagement within a day. A post's impressions on a day are spread over the
 viewers' times of day, while in the field a post gets most of its reach in its first hours (about half of a noted post's
@@ -539,7 +560,9 @@ Once a day, for every user:
   (default `habit_gain` 0.08), with the person's own notification intensity (6.1: 0 for someone whose notifications
   a notifications-off experiment switched off). Without a session only the decay applies.
 - Stay utility `U = 0.4 * tanh(E_imp / 5) + 0.6 * tanh(E_net / 5) + 0.3 * min(1, active mutual follows / 10) +
-  0.5 * habit - 0.5 * harassment events today`, and `stay_ema = 0.9 * stay_ema + 0.1 * U` on active days.
+  0.5 * habit - 0.5 * harassment events today`, and `stay_ema = 0.9 * stay_ema + 0.1 * U` on active days. The habit
+  in `U` is the day's habit after its gain and before its decay; the decay is computed from the habit the day began
+  with (`lifecycle.rs`).
 - Recent pleasure: `pleasure += 0.2 * (felt - pleasure)`, where `felt` is the habit term's `tanh(E_imp / 5)` (13.1
   records the scale the code uses) on a day with a session and 0 otherwise. It is a smoothed, squashed daily
   impulsive experience in `[0, 1]`, about a week's mean, and enters only the survey (9.1).
@@ -574,7 +597,8 @@ harassed; the harassment exit term and the reputation term are the model's versi
 
 - Style choice: each post's style is drawn with probability `softmax(v / world.choice_temperature)` (default 0.25),
   where `v` is the author's `style_value` with `world.exposure_contagion * e` added to the values of Outrage and Attack
-  (default 0.28, lab #38, 13.2), and `e` is the hostile share of the author's impressions on the previous day, the share
+  (default 0.29; lab #38 added the term at 0.28 and lab #50 refitted it, 13.2), and `e` is the hostile share of the
+  author's impressions on the previous day, the share
   of Outrage and Attack posts among them, 0 when they saw none. What people see so shapes what they write: hostile posts
   are written more after hostile feeds (Cheng et al. 2017; Kim et al. 2021). The term changes no learned value and draws
   nothing.
@@ -681,8 +705,9 @@ the uptake scale are calibrated to Snap's figures for 2025 (13.2) at the final d
 - Payout pool `= design.payout_share * revenue` (default 0). `design.payout_scheme`: PerView (by impressions),
   PerEngagement (by observable likes + replies + shares, bots and angry replies included), QualityWeighted
   (engagement times `Q_hat`), FanFunded (each user's share of the revenue that user brought, the ad revenue of the
-  impressions that showed them ads or, for a subscriber, the tier's price over 30 days, goes to the Creators whose
-  posts gave them positive `R`, in proportion to that `R`).
+  impressions that showed them ads or, for a subscriber, the tier's price over 30 days, goes to the authors whose
+  posts gave them positive `R`, in proportion to that `R`; any author can be paid, whatever the archetype, and a bot
+  too, 13.2).
 - Eligibility (`design.payout_threshold_followers`, default 0): with a threshold, only accounts with at least that
   many followers are paid, a cliff in place of a linear share.
 - A creator earns a living when `income_ema >= world.living_income` (default 1.0 per day, *calibrate* so that a
@@ -711,10 +736,13 @@ per metric and the list of `moving` metrics, and the runner's tables mark moving
 ### 9.1 Observable: the platform's view
 
 - Reported daily actives and accounts (humans plus bots), new accounts, departures.
+  Every active bot counts as a daily active on every day, a suspended one too, although a suspended bot neither posts
+  nor boosts (3.5).
 - Human impressions, time spent (sum of dwell), likes, replies and shares (bots and angry replies included), and their
   rate per reported daily active.
 - Sessions per reported daily active (`sessions_per_active`): the day's human sessions (6.1), the first and the extra
-  ones, plus one session for each active bot, over reported daily actives; exactly 1 when nobody has extra sessions.
+  ones, plus one session for each active bot, suspended or not, over reported daily actives; exactly 1 when nobody
+  has extra sessions.
   The share of sessions started by notifications (`notification_session_share`): notification-driven sessions over
   all of them, bots' included. The platform knows which session a notification started, and an app open that finds
   nothing new still counts.
@@ -742,6 +770,9 @@ per metric and the list of `moving` metrics, and the runner's tables mark moving
   field, lab #40, 13.1), outrage impression share, misinformation impression share, harassment events per 1,000 users
   per day, false positives (removals and demotions of posts with toxicity below 0.5), the share of reported engagement
   that came from bots, and the share of reports and see-less marks that brigading bots filed (3.5).
+  The rates per user (harassment and wrongful sanctions per 1,000 users, 9.3, and meaningful interactions per user,
+  below) divide by the users at the end of the day, after the day's churn and bans, so the people who left that day
+  count in the numerator and not in the denominator; the difference is small.
 - Participants: mean wellbeing of current users; mean wellbeing of everyone who ever used the platform (current and
   former users, which removes survivorship bias), each at their current wellbeing, so a former user counts with
   the wellbeing they have recovered since leaving (7.3) as a field survey of former users would find it; wellbeing
@@ -793,7 +824,13 @@ per metric and the list of `moving` metrics, and the runner's tables mark moving
   feed experiment's start
   (`feed_experiment_polarisation_sd`, `_informedness_sd`, `_wellbeing_sd`), of the break's participants
   (`break_wellbeing_sd`, `break_polarisation_sd`, `break_informedness_sd`) and of a notifications-off experiment's
-  baseline (`notifications_off_time_sd`, `_sessions_sd`, `_wellbeing_sd`). Compared between a run and its placebo the
+  baseline (`notifications_off_time_sd`, `_sessions_sd`, `_wellbeing_sd`). One more scale belongs to a feed
+  experiment's time (`feed_experiment_dwell_sd`, lab #62, measurement only): the sample standard deviation across
+  the treated group, not across all participants as the others are, of each member's mean daily time on the platform
+  over the 7 days before the experiment's first day (every day before it when there are fewer). A real run and its
+  placebo share it, since they are one run until that day and assign the same people. The treated's change in daily
+  time, real minus placebo, divided by it is the change in the unit the field reports, standard deviations: V1's
+  second time row, reported and not required (13; validation.md). Compared between a run and its placebo the
   measures give the experiment's effects: relative changes for the per-day measures and shares, differences for the
   changes in standard deviations, ratios for the reach measures. All of these exist only on the last day of a run that
   sets their experiment up, so the app's metric pickers and the runner's default tables leave them out.
@@ -872,8 +909,9 @@ per metric and the list of `moving` metrics, and the runner's tables mark moving
 Each index lies in `[0, 1]`; the formulas are deliberately simple so a player can trace them.
 
 - `engagement_index = min(1, human impressions / (1.5 * N * base_session_items))`: 1 when everyone in the society sees
-  one and a half typical sessions' worth of items a day. At the defaults the default design scores 0.182 and the most
-  engaging design found (14.1) 0.295 (after lab #40: 0.174 and 0.287, the latter v0.3's design 61; hub #25: 0.152
+  one and a half typical sessions' worth of items a day. At the defaults the default design scores 0.182 and the
+  `max-engagement` preset, one of the four most engaging designs found (14.1, 13.7), 0.295 (after lab #40: 0.174
+  and 0.287, the latter v0.3's design 61; hub #25: 0.152
   and 0.259; hub #23: 0.153 and 0.258; v0.3: 0.183 and 0.382). In the checking habits world (11) a daily active reads
   about three times the items, and the index rises to 0.841 under the default design (after lab #40: 0.823;
   hub #25: 0.759; hub #23: 0.749); at hub #23's final defaults (not rerun) it saturated under the most engaging design,
@@ -1117,6 +1155,11 @@ none; when set, `kind` `no_reshares`, `days` 90, `share` 0.2 and `placebo` false
   post's stream whatever the mix, so at `exposure_contagion` 0 a run is exactly what it was before lab #38, and above 0
   only the styles that a shifted probability flips change, with what follows from them.
 - No iteration over hash maps influences results. Phases visit individuals in ascending index.
+- Ties are broken by rule, never by a draw. Post ids follow the order of writing: each day people write in ascending
+  index and then the bots in the order of their slots, so a day's bot posts hold the day's highest ids. Every
+  "newest first" (the chronological feed and the cut of in-network candidates, 6.2) breaks a tie within a day by
+  the higher post id. The order is deterministic, and within a day it is not neutral: it puts the bots' posts first
+  (section 16).
 
 ## 13. Calibration record
 
@@ -1164,6 +1207,34 @@ regenerated 13.3, 13.5, 13.6, 13.7, 14.1 and the index values of 9.3 from the re
 the rule of 13.7 the new atlas's front design 64 became `max-engagement` (14.1), within seed noise of v0.3's design 61,
 so the Max column of 13.3 now holds another design. The hold shares in 13.3 and 13.4 come from robustness runs at
 lab #50's constants (hub #28; validation.md 5 and 6).
+
+Round 5 (2026-11-29; hub #30, lab milestone 6, labs #57 to #64) changed no dynamics: no constant, band, count or
+default moved, so there was no refit, no new atlas and no regenerated report, and 13.2's last block is still
+lab #50's. The round followed an adversarial review of the lab's claims and a second review of the code against
+this document, both of 2026-11-29 (the lab's gitignored `exports/review-2026-11-29/`), and it restates what the
+record supports. Its record:
+
+- Added to the code, measurement and tooling only: `incentive robustness --set path=value`, a condition applied in
+  every world after the world's sampled values and before each variant's own change (the README); a ninth headline
+  claim, H9, whose design sits in the core outside the preset list (13.3, 13.7); a second row of V1's time check in
+  the field's unit, with the metric `feed_experiment_dwell_sd` (9.2); and the flag `reported_only` beside
+  `known_limit`, for a check that is judged and shown but counts neither among the required checks nor among the
+  known limits. The out-of-sample battery so prints 23 checks: 21 required, 1 known limit and 1 reported.
+- Nothing else moved. The round's binary gives the same 54 output files at reduced size as round 4's, and the
+  default world at full size on seeds 1 to 16 (`exports/robustness/r9-c0-baseline`) reproduces world 0 of
+  `exports/robustness/r8-local` in all 49 rows that existed, text for text.
+- The new rows at the defaults, seeds 1 to 16. H9's four checks pass (13.3). V1's time passes in the registered
+  unit, a relative change of -0.066 against a band of -0.10 to 0.05, and fails in the field's unit: -0.130 standard
+  deviations (-0.152 to -0.109) against the field's -0.050 to +0.004. That row was declared after a review had
+  estimated its value, so it is reported and not required.
+- What was measured: the default world under nine fixed conditions and a diagnostic build (13.3; section 4.5 of
+  validation.md), the order of posts within a day (6.2, 16; section 4.6 of validation.md), the designs level at the
+  top of the front on seeds that chose nothing (13.7), fact 2 without the contagion, the sources of fact 1's band
+  and of fact 3's bound (15), and the headline claims on 540 worlds that no earlier run had drawn, H9's test (13.3;
+  section 6.7 of validation.md).
+- The code review's findings: where this document said something the code does not do, the text is corrected, in
+  sections 3.4, 6.1, 6.2, 7.5, 8.3, 9.1, 9.2 and 16; what the code does that a specification would not choose is
+  recorded as a limit (16), and nothing was fixed.
 
 ### 13.1 Values that differ from the text
 
@@ -2398,7 +2469,8 @@ report reproduces the model builder's run of lab #50 (`exports/recs5/final/repor
 
 `incentive report`: seeds 1 to 8, `N = 2,000`, mean ± standard deviation across seeds, summary over the last 30% of the
 run (110 days of 365, 30 of 90). ER is the engagement ranking, Q&B quality and bridging, Sub the subscription, Paid the
-engagement-paid creators, Integrity the engagement ranking with integrity, Max the most engaging design found (13.7).
+engagement-paid creators, Integrity the engagement ranking with integrity, Max the `max-engagement` preset, one of
+four designs level at the top in engagement (13.7), which the text below calls the most engaging design found.
 Observable metrics are marked (O), the rest are truth; `~` marks a metric still moving in its window (section 9). Net
 revenue is ad and tier revenue minus creator payouts (8.3). Comparisons are paired by seed; "row n" below is comparison
 n of the report, with its 95% interval.
@@ -2560,6 +2632,8 @@ The moved findings, with their causes where these runs show them:
   (0.295; after lab #40 1.65). The cause is the pick, not the world: the rule of 13.7 chose front design 64 by 0.003 of
   engagement, within seed noise, and v0.3's design 61 still has less harm than the engagement ranking on these seeds too
   (-0.035, -0.050 to -0.021), now measurably, with a lower toxic share (-0.031, -0.047 to -0.015).
+  Round 5 measured the four designs level at the top on seeds that chose nothing: two have more harm than the engagement
+  ranking and two have less, so the finding is true of the preset and not of the most engaging designs as a set (13.7).
 - The engagement ranking's lead over Quality and bridging grows a little more over the year (1.35 times in the last 95
   days, after lab #40 1.31).
 - Without a time cost the engagement ranking gains a little less than before (6.2%, after lab #40 7.8%), since the
@@ -2668,7 +2742,9 @@ The comparisons added in hub #23:
   withholds part of that reward and intensity ends 0.07 lower with it, a secondary effect. Without learning, bots refill
   the toxic share and the penalty raises the harm index by 0.119 (+0.090 to +0.148). With `bot_brigading` 0 the penalty
   lowers the harm index by 0.054 (row 7: -0.072 to -0.036; after lab #40 0.054). Stated preferences that bots can file
-  backfire at high weight. The new solution is in 13.5. Without any cost of toxicity (`churn_base`, `harassment_exit`,
+  backfire at high weight. Round 5 qualifies this: the backfire is undecided at 1,000 people and at 180 days and
+  reverses under three conditions, among them a neutral order of posts within a day (the last block of this section).
+  The new solution is in 13.5. Without any cost of toxicity (`churn_base`, `harassment_exit`,
   `reputation_sensitivity` 0) it costs 6.0% of the engagement index (row 8: 0.261 to 0.245; after lab #40 6.4%).
 - The weak-habit lead reverses, about as strongly as in v0.2 (0.84 in the last 95 days, against 0.92 in v0.1, 0.82 in
   v0.2, 0.71 at hub #23, 0.60 in v0.3, 0.68 at hub #25 and 0.81 after lab #40).
@@ -2737,13 +2813,19 @@ The comparisons added in hub #23:
   level); without polarisation its harm index is higher (0.343 against 0.253), with almost three times the harassment
   (10.10 per 1,000).
 
-**What the headline claims rest on (lab #37; hold shares of hub #28).** The headline claims H1 to H8 of
-`docs/validation.md` (`crates/incentive-core/src/headline.rs`) are findings of this section written as band checks; all
-hold at the defaults of lab #50 (13.2's last block). Their hold shares across 100 worlds with every assumption jittered
-by +-25%, 200 worlds on the plausible ranges of section 11 and the 188 non-degenerate of 240 worlds on its revised
-ranges, in that order (`exports/robustness/r8-local/`, `r8-plausible/`, `r8-global/`, each world on seeds of its own,
-lab #46, run at the constants of lab #50 with the tier's ranges rescaled, section 11; validation.md 5 and 6), hub #27's,
-at the fixed point after lab #40, in brackets, and what each rests on:
+**What the headline claims rest on (lab #37; hold shares of hub #28; H9 and the conditions, round 5).** The headline
+claims H1 to H9 of `docs/validation.md` (`crates/incentive-core/src/headline.rs`) are findings of this section and
+of 13.7 written as band checks; all hold at the defaults of lab #50 (13.2's last block). H1 to H8 are lab #31's; H9,
+the coexistence claim, joined them in round 5 (lab #59). All nine are in-sample claims: findings of the default
+world, written as bands before they were run across worlds, so holding at the defaults tests nothing, and their test
+is how often they hold in other worlds and under other conditions. For H1 to H8, the hold shares across 100 worlds
+with every assumption jittered by +-25%, 200 worlds on the plausible ranges of section 11 and the 188 non-degenerate
+of 240 worlds on its revised ranges, in that order (`exports/robustness/r8-local/`, `r8-plausible/`, `r8-global/`,
+each world on seeds of its own, lab #46, run at the constants of lab #50 with the tier's ranges rescaled, section
+11; validation.md 5 and 6), hub #27's, at the fixed point after lab #40, in brackets, and what each rests on; what
+fixed conditions on the default world do to each claim is in the block after this one. On a second sample of worlds
+(sample seed 2, round 5; validation.md 6.7) H1 to H8 hold as often as on the first, within the noise of 100 to 240
+worlds:
 
 - H1, Quality and bridging cuts harm far more than engagement (row 20, the preset table): 73%, 61%, 31% (79%, 66%, 33%).
   The harm cut of more than half holds in every local and plausible world and keeps its direction in 92% of the revised
@@ -2777,7 +2859,115 @@ at the fixed point after lab #40, in brackets, and what each rests on:
   failed in plausible worlds after lab #40, the brigading drove fewer people off (0.08 of society against 0.23;
   lab #47). Across the revised ranges it holds in 44% of the living platforms, more often with adaptive farms (57%,
   against 31% and 44% with the others; hub #25 91%, 25% and 22%), and no assumption explains much of it (adjusted
-  R2 0.11).
+  R2 0.11). Under fixed conditions on the default world (round 5, the block below) the backfire holds at 2,000
+  people and a year, is undecided at 1,000 people and at 180 days, and reverses, the penalty then lowering the harm
+  index, with a tenth of the bots, with nobody leaving and under a neutral order of posts within a day. Its sign
+  also depends on the harm index's scales.
+- H9, a design found by search keeps most of the most engaging design's engagement at a fraction of its harm, and beats
+  the engagement ranking on both (13.7; lab #59). The design is front design 34 of the atlas of 13.7, every lever as
+  found, kept in the core as `presets::coexistence_design` and not in the preset list: a named preset is the owner's
+  decision. The most engaging design is the `max-engagement` preset. The claim has four checks on the summary window,
+  each a ratio of design 34's index: its engagement index at least 0.75 of the preset's, its harm index at most 0.5 of
+  the preset's, its engagement index at least 1 times the engagement ranking's and its harm index at most 1 times the
+  engagement ranking's. The bands were fixed on lab #59 before any run of the claim across worlds, with the default
+  world's values known (on seeds 9 to 16: 0.84, 0.21, 1.40 and 0.26) and a review's runs known. At the defaults on
+  seeds 1 to 16 the four ratios are 0.838 (0.831 to 0.845), 0.208 (0.194 to 0.221), 1.379 (1.359 to 1.402) and 0.252
+  (0.238 to 0.266), all passes. Under fixed conditions (the block below) the harm side holds in every case but one,
+  with hostility's appeal off; the engagement side rests on the horizon and on people leaving: the share of the
+  preset's engagement is 0.76 after 180 days, 0.84 after a year and 1.01 after two, and 0.72, below the bound, when
+  nobody can leave. Its test, on worlds that no earlier run had drawn (sample seed 2: `exports/robustness/r9-h-local/`,
+  `r9-h-plausible/`, `r9-h-global/`; validation.md 6.7): 96%, 86%, 19% (21% of the living platforms). Across the
+  revised ranges the size of the harm gap fails: design 34 has less harm than the preset in 96% of the non-degenerate
+  worlds but at most half of it in 22% (median ratio 0.68), and in 74% it has more engagement than the preset, which
+  is the most engaging design of the default world, not of every world. Against the engagement ranking it keeps its
+  lead on both counts in about nine revised worlds in ten (engagement 89%, harm 90%).
+
+**The claims under fixed conditions (round 5, lab #58).** `incentive robustness --worlds 0 --reference-seeds 16` ran the
+default world alone at full size on seeds 1 to 16, once as it is and once under each of nine conditions, a single change
+held fixed in every arm by `--set` or by the size options (`exports/robustness/r9-c0-baseline` to `r9-c9-noleave`; the
+rules of the reading were fixed on the issue before the runs). The conditions: 1,000 people; 4,000 people; 180 days; 730
+days; adaptation off (`learning_rate`, `imitation_rate`, `exposure_contagion`, `intensity_rate` and `evasion_rate` 0);
+hostility's appeal off (`outrage_appeal` 0); a tenth of the bots (`bot_share` 0.005); habit off (`habit_gain` 0); and
+nobody leaves (`churn_base`, `harassment_exit` and `reputation_sensitivity` 0). An eleventh run is a diagnostic build
+that orders a day's posts neutrally (`r9-c10-neutral-order`, section 16); its constants are not refitted, so it sizes a
+defect and decides nothing. The two horizons ran the claims alone. The findings of this section are stated for 2,000
+people and 365 days; the conditions show which of them depend on that. The verdicts on the 95% intervals, required
+checks only, as pass, undecided, fail (every cell with its interval is in the lab's gitignored
+`exports/analysis-r9/conditions-table.md`; section 4.5 of validation.md reads the facts and the out-of-sample checks):
+
+| Condition | Facts, of 14 | Claims, of 17 | Out of sample, of 21 |
+| --- | --- | --- | --- |
+| baseline: 2,000 people, 365 days | 13, 1, 0 | 17, 0, 0 | 15, 2, 4 |
+| 1,000 people | 13, 1, 0 | 16, 1, 0 | 15, 2, 4 |
+| 4,000 people | 13, 1, 0 | 17, 0, 0 | 16, 1, 4 |
+| 180 days | not run | 16, 1, 0 | not run |
+| 730 days | not run | 16, 1, 0 | not run |
+| adaptation off | 12, 0, 2 | 16, 1, 0 | 16, 0, 5 |
+| hostility's appeal off | 7, 1, 6 | 13, 0, 4 | 9, 6, 6 |
+| a tenth of the bots | 10, 3, 1 | 15, 1, 1 | 15, 4, 2 |
+| habit off | 9, 2, 3 | 15, 0, 2 | 11, 4, 6 |
+| nobody leaves | 11, 1, 2 | 14, 1, 2 | 15, 1, 5 |
+| neutral order within a day (diagnostic) | 11, 2, 1 | 16, 0, 1 | 15, 2, 4 |
+
+The baseline is round 4's default world, row for row (the head of section 13); its one undecided fact is fact 1's
+Outrage difference on the band's upper edge (0.576, 0.550 to 0.602, band to 0.6). Of the 52 required checks a
+condition moves the verdict of this many: adaptation off 6, hostility's appeal off 22, a tenth of the bots 11,
+habit off 13, nobody leaves 8, the neutral order 5. What the conditions do to the claims:
+
+- H3, H4 and H5 pass under every condition.
+- H1. The harm cut fails with hostility's appeal off (a relative change of -0.341, against a band of -1 to -0.5),
+  and the engagement cost is undecided when nobody leaves (-0.341, against a band of -0.33 to 0.33). Over the
+  horizon the cut grows and the cost shrinks: -0.72, -0.82 and -0.91 for harm and -0.31, -0.26 and -0.12 for
+  engagement after 180 days, a year and two years.
+- H2. The survey half fails with hostility's appeal off and with habit off (-0.012 and -0.011: the survey then
+  ranks Quality and bridging above the engagement ranking); the wellbeing half passes everywhere.
+- H6. The engagement ranking's lead in the last 95 days fails with hostility's appeal off (0.89) and with habit off
+  (0.77), and it shrinks with the horizon: 1.45, 1.34 and 1.11 after 180, 365 and 730 days.
+- H7. Report trust's cut in harassment under Quality and bridging is undecided with adaptation off (-0.029 per
+  1,000 users), with a tenth of the bots (-0.045) and after 730 days (-0.26, -0.68 to +0.16; -3.10 after 180 days),
+  and it grows with the size of the society: -1.86, -2.73 and -3.73 per 1,000 users at 1,000, 2,000 and 4,000
+  people.
+- H8, the see-less backfire, the harm index with the see-less weight at 5 minus at 0. Baseline +0.052 (+0.028
+  to +0.076). With the size: +0.013 at 1,000 people (-0.020 to +0.046), undecided, and +0.087 at 4,000. With the
+  horizon: -0.003 after 180 days (-0.018 to +0.012), undecided, and +0.033 after 730 (+0.002 to +0.064). It is
+  larger with adaptation off (+0.126), with hostility's appeal off (+0.139) and with habit off (+0.127). It fails,
+  the penalty lowering the harm index, with a tenth of the bots (-0.068, -0.078 to -0.059), when nobody leaves
+  (-0.025, -0.045 to -0.005) and under the neutral order (-0.044, -0.068 to -0.020). So the backfire needs the
+  bots, people leaving and the shipped order of posts within a day.
+- H9, design 34's engagement over the preset's (E / Max), its harm over the preset's (H / Max), and the same two
+  over the engagement ranking's (E / ER, H / ER):
+
+| Condition | E / Max | H / Max | E / ER | H / ER | Verdicts |
+| --- | --- | --- | --- | --- | --- |
+| baseline | 0.838 | 0.208 | 1.379 | 0.252 | all pass |
+| 1,000 people | 0.844 | 0.214 | 1.392 | 0.283 | all pass |
+| 4,000 people | 0.835 | 0.202 | 1.356 | 0.250 | all pass |
+| 180 days | 0.757 (0.750 to 0.765) | 0.214 | 1.150 | 0.265 | all pass |
+| 730 days | 1.014 | 0.201 | 1.852 | 0.218 | all pass |
+| adaptation off | 0.937 | 0.360 | 1.302 | 0.539 | all pass |
+| hostility's appeal off | 1.030 | 0.524 (0.501 to 0.552) | 1.603 | 0.315 | harm over Max fails |
+| a tenth of the bots | 0.789 | 0.167 | 1.281 | 0.221 | all pass |
+| habit off | 1.382 | 0.265 | 1.612 | 0.294 | all pass |
+| nobody leaves | 0.719 (0.711 to 0.728) | 0.190 | 1.030 | 0.245 | engagement over Max fails |
+| neutral order (diagnostic) | 0.809 | 0.173 | 1.347 | 0.211 | all pass |
+
+The harm side of H9 holds everywhere except with hostility's appeal off, where the two designs differ less. The
+engagement share runs from 0.72 to 1.38: it grows with the horizon (0.76, 0.84, 1.01) and falls to 0.72 when nobody can
+leave, where design 34's lead over the engagement ranking shrinks from 38% to 3%. That lead comes almost entirely from
+more people staying: on the review's runs (seeds 9 to 16) a daily active sees as many items on design 34 as on the
+engagement ranking (14.68), and 0.77 of society use it against 0.54. So "84% of the engagement at 21% of the harm" is a
+statement about one simulated year in a world where people can leave, and H9 is an in-sample claim.
+
+The harm index decides H8's sign, and its scales are judgements (9.3). On lab #54's runs (seeds 1 to 8, the see-less
+weight at 0 and at 5) the index rebuilt from its components moves by +0.048 (+0.009 to +0.087; recorded +0.045).
+With the toxic scale at 0.15 instead of 0.2 it moves by +0.019 (-0.023 to +0.060) and at 0.10 by -0.010; with the
+harassment scale at 40 instead of 20 by +0.006 (-0.029 to +0.041); with the polarisation scale at 0.4 by +0.031;
+with the misinformation scale at 0.05 by +0.118; and without the toxic term by +0.168. The direct measures stand
+beside the index and do not depend on its scales: under the penalty toxic impressions fall from 0.107 to 0.020,
+about a fifth, harassment rises from 3.6 to 11.9 per 1,000 users, misinformation from 0.026 to 0.065 and
+polarisation from 0.533 to 0.567, the users fall from 0.55 to 0.35 of society, and the wellbeing of ever-users
+falls by 0.049. H8 stays in `headline.rs` unchanged; whether it stays a headline claim once the order within a day
+is fixed is the owner's decision.
 
 ### 13.4 Stylized facts
 
@@ -2831,8 +3021,10 @@ point after lab #40, in brackets):
   (PRCC +0.87, plausible) and, since lab #50, as the contagion does (+0.50). The default world lies at that bound (0.578
   on 8 seeds, 0.576 on 16; after lab #40 0.540 and 0.547), so its shares fell; 28 of the 32 jittered failures are within
   seed noise.
-- Fact 2: 98%, 86%, 18% (97%, 75%, 14%). The rise rests mostly on the exposure contagion (above; PRCC +0.68 on the rise,
-  plausible), which lab #50 strengthened. The learning check holds in every jittered world and 93% of the plausible
+- Fact 2: 98%, 86%, 18% (97%, 75%, 14%). The rise rests on learning and the exposure contagion together: at the defaults
+  each alone gives a bit over a third of it (round 5, section 15), and across the plausible worlds it follows the
+  contagion (PRCC +0.68 on the rise), which lab #50 strengthened. The learning check holds in every jittered world and
+  93% of the plausible
   ones, with its sign in 98%; across the revised ranges it keeps its sign in 30%.
 - Fact 3: 57%, 28%, 2% (66%, 30%, 3%). The time check and the two switch checks hold in 95% to 100% of the jittered and
   82% to 100% of the plausible worlds; the polarisation check, 0.046 against its bound of 0.05 (lab #44; on 16 seeds its
@@ -3124,6 +3316,10 @@ full-size runs (`N = 2,000`, 365 days) on seeds 9 to 16, which no search selecte
 <file> --design <n>` turned each design into a configuration, and `incentive
 run --population 2000 --days 365 --seeds 9..16` ran it; differences are paired by seed, with 95% intervals, as
 `incentive compare` computes them. The runs are in the lab's gitignored `exports/atlas-r8/`.
+The searches never ran on seeds 9 to 16, but the two designs this section features, front design 64 and front design 34,
+were chosen among the searches' finds on full-size runs of exactly these seeds, so for those two the seeds are not
+independent: they chose the design and measure it. Seeds that chose nothing gave the same picture (seeds 17 to 32 in the
+review of 2026-11-29, seeds 33 to 48 in round 5, below).
 
 **The most engaging design found** is now front design 64 of this atlas, which becomes the preset `max-engagement`
 (14.1) with every lever as found: engagement 0.298 at full size, 1.67 times the engagement ranking's 0.178
@@ -3139,6 +3335,8 @@ little. Then come front designs 63 0.292 (-0.006, -0.008 to -0.003), 61 0.285 (-
 designs lie between 0.265 and the winner. Unlike the last two rounds, the searches' own ranking holds at the very top:
 design 64 is also first on its search and its confirmed engagement (0.304 and 0.281). The final design of the engagement
 Goodhart search reaches 0.275, 0.023 less than the winner (-0.029 to -0.018).
+Round 5 restates this pick: four designs are level at the top within 2%, the preset is one of them, and no rule picks
+one of them for a headline number (the block on seeds 33 to 48 below).
 
 Design 64 weighs likes (3.0 against 1.0) and dwell (3.0 against 0.5) far above the engagement ranking, replies far below
 (0.2 against 1.5) and shares about the same (1.8 against 2.0), adds a see-less weight (1.8), drops the recency and
@@ -3173,6 +3371,60 @@ At the search's size design 64 scores 0.304 engagement, 0.316 harm and 0.465 ben
 design of the front by its search values, and 0.281 on seeds 9 to 16, the highest confirmed engagement too. v0.3's
 design 61 scores 0.282 and 0.268 at that size, below the confirmed engagement of seven front designs, so it leads
 neither there nor, now, at full size.
+
+**The designs level at the top, on seeds that chose nothing (round 5, lab #60).** The rule above picks one design
+by a lead within seed noise, on the seeds that also measure it. Round 5 fixed the set of designs level at the top
+from seeds 9 to 16 before any new run, by margins of the highest full-size engagement: within 2% lie front design 64
+(the preset), v0.3's record holder (v0.3's design 61, the previous preset), front design 55 and front design 63;
+within 5% also this atlas's front designs 61 and 56; within 1% front design 64 alone. The paired intervals above
+call three of them level within seed noise; the margin of 2% adds front design 63. These designs, the engagement
+ranking and front design 34 then ran at full size (`N = 2,000`, 365 days) on seeds 33 to 48, which chose nothing:
+seeds 9 to 16 chose the designs and the review of 2026-11-29 had used seeds 17 to 32. Means with 95% intervals,
+the harm difference paired by seed (the lab's gitignored `exports/analysis-r9/frontier/`):
+
+| Design | Engagement index | Harm index | Harm minus the engagement ranking's | Net revenue | User share |
+| --- | --- | --- | --- | --- | --- |
+| Engagement ranking | 0.1776 (0.1746 to 0.1806) | 0.3206 (0.2966 to 0.3446) | | 12.9 | 0.54 |
+| Front design 64, the preset | 0.2920 (0.2876 to 0.2965) | 0.3950 (0.3790 to 0.4111) | +0.075 (+0.061 to +0.088) | 7.4 | 0.62 |
+| v0.3's record holder | 0.2939 (0.2913 to 0.2965) | 0.2862 (0.2770 to 0.2953) | -0.034 (-0.055 to -0.014) | 12.2 | 0.71 |
+| Front design 55 | 0.2940 (0.2893 to 0.2987) | 0.2997 (0.2812 to 0.3182) | -0.021 (-0.040 to -0.002) | 9.5 | 0.71 |
+| Front design 63 | 0.2885 (0.2850 to 0.2921) | 0.3884 (0.3709 to 0.4060) | +0.068 (+0.051 to +0.085) | 7.5 | 0.63 |
+| Front design 61 (5% set) | 0.2820 (0.2791 to 0.2850) | 0.5085 (0.4989 to 0.5180) | +0.188 (+0.168 to +0.208) | 6.7 | 0.56 |
+| Front design 56 (5% set) | 0.2817 (0.2776 to 0.2857) | 0.3012 (0.2862 to 0.3163) | -0.019 (-0.037 to -0.002) | 8.1 | 0.64 |
+| Front design 34 | 0.2466 (0.2440 to 0.2493) | 0.0824 (0.0752 to 0.0896) | -0.238 (-0.258 to -0.219) | 19.7 | 0.76 |
+
+- The four designs of the 2% set lie within 1.9% of each other on the fresh seeds (0.2885 to 0.2940), and the order
+  at the top changes: front design 55 and v0.3's record holder lead, and the preset is third.
+- Their harm index runs from 0.286 to 0.395: two have more harm than the engagement ranking, the preset and front
+  design 63, and two have less. In the 5% set three have more and three have less (harm 0.286 to 0.509).
+- So "the most engaging design found does more harm than the engagement ranking" is true of the preset and not of
+  the set: it follows from which of four designs level in engagement was picked. No rule picks one design for a
+  headline number, now or at the next atlas. The preset stays front design 64, as one member of the set, and
+  "the most engaging design" in this section's earlier text and tables names the preset.
+- Front design 34 has 83.9% of the set's highest engagement (85.5% of its lowest), and its harm is 21% of the
+  set's highest harm and 29% of its lowest. Its per-seed ratios against each member, engagement and then harm:
+  front design 64 0.845 (0.833 to 0.857) and 0.208 (0.193 to 0.223); v0.3's record holder 0.839 and 0.287 (0.266
+  to 0.307); front design 55 0.839 and 0.275 (0.255 to 0.296); front design 63 0.855 and 0.212. Against the
+  engagement ranking it has 1.388 times the engagement and 0.257 of the harm.
+
+The coexistence finding so reads: front design 34 has about 84% of the engagement of the designs level at the top,
+at 21% to 29% of their harm; against the preset alone, 84% of its engagement at 21% of its harm, with 1.38 times the
+engagement ranking's engagement at a quarter of its harm (H9 at the defaults, 13.3). Four qualifiers belong beside
+these numbers every time:
+
+- The horizon. They are numbers after one simulated year: design 34's share of the preset's engagement is 76%
+  after 180 days and 101% after 730 (13.3).
+- People staying. Design 34's lead over the engagement ranking comes almost entirely from more people staying on
+  it: when nobody can leave the lead is 3% instead of 38%, and design 34 then has 72% of the preset's engagement,
+  below H9's bound of 75% (13.3).
+- In sample. H9's bands were fixed with the default world's values known, and both designs were chosen on seeds 9
+  to 16. On seeds that chose nothing design 34 has 84% of the preset's engagement at 19% of its harm (seeds 17
+  to 24, the review's runs), 85% and 21% (seeds 25 to 32, the same) and 84.5% and 20.8% (seeds 33 to 48, above).
+- Other worlds. H9 holds in 96% of jittered and 86% of plausible worlds that no earlier run had drawn, and in 19%
+  of the non-degenerate revised ones (13.3). There design 34 still has less harm than the preset in 96% of the worlds
+  and beats the engagement ranking on both counts in about nine in ten, but its harm is at most half the preset's
+  in 22% (median ratio 0.68). Coexistence holds widely in direction; "a fifth of the harm" belongs to the default
+  world and the plausible ranges.
 
 **Lowest harm at a given share of that engagement.** Of the 64 front designs, rerun at full size:
 
@@ -3224,7 +3476,12 @@ a sixth of the toxic share (0.017 against 0.114), 0.173 less polarisation (-0.19
 users (+0.157 to +0.191), 0.471 less time not worth it (-0.503 to -0.438) and 0.130 more of society as users (+0.114
 to +0.145). Its benefit lead is small (+0.029, +0.020 to +0.038) only because the most engaging design earns the
 creators term: without it the lead is +0.126 (+0.117 to +0.134). Its net revenue is 2.7 times the most engaging design's
-(20.0 against 7.5): it pays creators nothing, and its tier brings 11.3 a day. It wrongly removes 1.8 posts a day,
+(20.0 against 7.5): it pays creators nothing, and its tier brings 11.3 a day. That ratio is not like for like (round 5,
+the review's runs on seeds 9 to 16): the most engaging design pays 45% of its revenue to creators, and with its payout
+share at 0 it earns 15.1 at an engagement of 0.284, so design 34 then earns 1.32 times as much, not 2.66 times. With the
+tier off (`subscription_uptake` 0) design 34 earns 9.7 a day, against the engagement ranking's 10.7 and the most
+engaging design's 6.3; from ads alone the three earn 8.75, 10.4 and 11.4. Design 34 earns the most of the three mostly
+from the tier and while paying creators nothing. It wrongly removes 1.8 posts a day,
 against almost none (its classifier acts at 0.75, the most engaging design's at 0.95). Design 23, a step less engaging,
 gives up 31% for 86% less harm, with users' wellbeing 0.172 higher (+0.155 to +0.188) and net revenue 10.7 higher.
 Against the engagement ranking design 34 has 40% more engagement (+0.071, +0.066 to +0.076) and 75% less harm
@@ -3421,7 +3678,13 @@ size: the size reorders the flat top of the front, where three designs share the
 and differ by up to 0.12 in harm. "Most engaging found" is the best of the 65 candidates the rule above compares at full
 size, not a bound: a longer or larger search may find more, and seeds 9 to 16 both choose the winner among the
 candidates and measure it; with a lead of 0.003 the pick could change with the seeds, and claims about the most engaging
-design's harm rest on which of the three it is. The factorial covers six levers of one design; the thirteen levers
+design's harm rest on which of the three it is. On seeds 33 to 48, which chose nothing, the preset is third of four
+designs within 1.9% of each other, two of them with more harm than the engagement ranking and two with less (round 5,
+above). The coexistence numbers hold for one simulated year and for a world where people can leave: design 34's share of
+the preset's engagement is 76% after 180 days and 101% after 730, and 72% when nobody can leave (13.3). Seeds 9 to 16
+chose both featured designs, so they are not independent for those two. The order of posts within a day, a defect of the
+model as shipped (section 16), was in force in every search and every run of this section; in the diagnostic build that
+removes it, all four checks of H9 still pass (13.3). The factorial covers six levers of one design; the thirteen levers
 outside it add 0.008 of harm to design 34 together, within noise, and carry 0.019 of its engagement lead. The time cost
 is one value of time for everyone, calibrated on the integrity preset (section 16); at the defaults a notification costs
 only the time it brings and not the interruption (`interruption_cost` 0), which still flatters the lever that supplies
@@ -3458,21 +3721,28 @@ whether a finding survives a different world.
   a realistic ranked feed, not only with the bare Engagement ranking (fact 3, section 15). Its `noted_penalty` of 1.0
   is a design choice, kept by judgement and not calibrated (lab #34, 13.2): it is meant to hide a post from feeds once
   its note shows, not only to label it.
-- Most engaging design found (`max-engagement`): front design 64 of the current Pareto atlas, the most engaging design
-  any search has found, by the rule of 13.7 (the highest full-size engagement among the 64 front designs of that atlas
-  and the previous preset, v0.3's front design 61, which held it from v0.3 until lab #50's constants). Its lead is
-  within seed noise: v0.3's design 61 and front design 55 have 0.003 less engagement, neither measurably, and both far
-  less harm. Every lever as found: `w_like` 3.0, `w_reply` 0.2, `w_share` 1.8, `w_dwell` 3.0, `w_see_less` 1.8,
+- Most engaging design found (`max-engagement`): front design 64 of the current Pareto atlas, one of the most engaging
+  designs any search has found. The rule of 13.7 picked it (the highest full-size engagement on seeds 9 to 16 among the
+  64 front designs of that atlas and the previous preset, v0.3's front design 61, which held it from v0.3 until
+  lab #50's constants), by a lead within seed noise: v0.3's design 61 and front design 55 have 0.003 less engagement,
+  neither measurably. Four of the designs found are level at the top, within 2% of each other in engagement: this one,
+  v0.3's design 61 and front designs 55 and 63. On seeds 33 to 48, which chose nothing, they lie within 1.9% of each
+  other and this one is third. They differ widely in harm: two do more harm than the Engagement ranking, this one and
+  front design 63, and two do less (13.7). No rule picks one of the four for a headline number; the preset is one member
+  of the set. Every lever as found: `w_like` 3.0, `w_reply` 0.2, `w_share` 1.8, `w_dwell` 3.0, `w_see_less` 1.8,
   `w_recency` 0, `w_in_network` 0, `share_friction` 0.65, `classifier_threshold` 0.95, `review_capacity` 7.7,
   `report_trust` 1.0, `payout_share` 0.45 with PerEngagement payouts to accounts with at least 70 followers
   (`payout_threshold_followers`), `block_effectiveness` 0.6, `time_limit_share` 0.25, `notification_intensity` 1.0,
   `ads_share` 0.65 and `survey_after_session` 0.9, the other levers at the defaults; `demote_penalty` 1.6 and
   `noted_penalty` 2.1 have no effect in it (its classifier removes, and it has no community notes). No one proposes it:
-  it shows what maximising engagement can look like in this model. It has about two thirds more engagement than the
-  Engagement ranking, with more harm, more polarisation and harassment and lower wellbeing of its users, a toxic share
-  level with it and less net revenue (on seeds 1 to 8 and 9 to 16; 13.3, column Max, and 13.7); a front design with
-  84% of its engagement has a fifth of its harm and earns 2.7 times as much, and v0.3's design 61, with as much
-  engagement, has less harm than the Engagement ranking (13.7). `incentive explore` leaves it out of its initial
+  it comes from a search, not from any real platform, and shows what maximising engagement can look like in this model.
+  It has about two thirds more engagement than the Engagement ranking, here with more harm, more polarisation and
+  harassment and lower wellbeing of its users, a toxic share level with it and less net revenue after paying creators
+  45% of its revenue (on seeds 1 to 8 and 9 to 16; 13.3, column Max, and 13.7). Another design the searches found, front
+  design 34, has about 84% of the top designs' engagement after a simulated year, at a fifth to three tenths of their
+  harm (13.7; H9 in 13.3). Its lead over the Engagement ranking comes almost entirely from more people staying on it. It
+  earns the most of the three, mostly from the subscription tier and while paying creators nothing: without the tier it
+  earns a little less than the Engagement ranking (13.7). `incentive explore` leaves the preset out of its initial
   designs, so the searches regenerate the same atlas.
 
 ### 14.2 Scenarios
@@ -3541,19 +3811,75 @@ the defaults are in 13.4.
    with about 47 items read out of at most 80 candidates the ranking concentrates outrage less. The upper bound guards
    against a feed taken over by outrage; field audits compare a chronological feed with a real ranker, which carries
    integrity measures, so the field magnitude is checked against the integrity preset in fact 3.
+
+   The band is the model's own guard, not a field magnitude (round 5, lab #63). It has no field origin: round 1
+   (commit `e175edb`) placed it around the model's own worlds, by the values that commit records: 0.081 in a world
+   without the appeals, 0.383 at the defaults of then and 0.634 with `outrage_appeal` 2.5. The check is an absolute
+   difference of shares: at the defaults 0.578, and over the summary window 0.654 of impressions under the
+   Engagement ranking against 0.071 under the chronological feed, 9.2 times as much. The field's figures for a
+   ranked feed against a chronological one, read in the full texts, beside the model's:
+
+   | Source | Measure | Chronological | Ranked | Difference | Ratio |
+   | --- | --- | --- | --- | --- | --- |
+   | Milli et al. (2025), arXiv v6, Table 23 | anger, all tweets | 18.4% | 26.0% | +7.6 points | 1.41 |
+   | Milli et al., Table 24 | anger, political tweets | 52.2% | 62.3% | +10.2 points | 1.19 |
+   | Milli et al., Table 15 | out-group animosity, all tweets | 0.085 | 0.116 | +0.031 | 1.36 |
+   | Milli et al., Table 27 | out-group animosity, political tweets | 36.7% | 44.1% | +7.3 points | 1.20 |
+   | Guess et al. (2023), Facebook | uncivil content | 1.8% | 3.2% | +1.4 points | 1.78 |
+   | Guess et al. (2023), Instagram | uncivil content | 1.6% | 1.6% | none | about 1.0 |
+   | Bouchaud et al. (2023) | toxic tweets | about 2.2% | about 3.3% | +1.1 points | 1.49 |
+   | The model, summary window | Outrage impressions | 0.071 | 0.654 | 0.578 on the check's window | 9.2 |
+
+   Every field difference lies below the band's lower bound of 0.15 (the largest is 0.102), and the field's ratios
+   run from 1.0 to 1.8 where the model's is 9.2. No check sets the Outrage share of impressions against a field
+   magnitude: fact 1 tests the direction of Milli et al.'s finding, not its size. Fact 3's toxic check (0.5 to 0.9)
+   does match a field figure, Guess et al.'s 1.8 against 3.2, a ratio of 0.56. Two caveats on the comparison: the
+   field's rankers carry integrity measures, which the model's Engagement ranking does not, and the field's
+   chronological pool was itself written under engagement incentives. The band is unchanged in this round;
+   re-deriving it from these sources would be a declared change to an in-sample fact.
 2. Social reward teaches outrage. Under the Engagement ranking the Outrage share of posts rises from the first fifth of
    the run to the last (by 0.01 to 0.15), and by 0.01 to 0.15 more than with `learning_rate` 0. Brady et al. (2021). At
    the defaults the share rises by 0.110 (0.095 to 0.126), a pass, and by 0.071 (0.057 to 0.085) more than without
-   learning, a pass (13.4; 0.091 and 0.051 after lab #40, 0.062 and 0.023, undecided, before it). Since lab #38 the
-   exposure contagion (7.5) carries most of the rise, and it raises the Outrage share without learning, from what
-   authors see: without it the rise is 0.019, and the arm without learning rises by 0.039 with it and 0.004 without. The
-   learning check subtracts that arm, so the contagion alone cancels, but the two feed each other (learned outrage fills
-   feeds, which raises hostile exposure), so the check is partly confounded: it measures learning together with that
-   interaction, 0.016 without the contagion and 0.023 with it, at the fixed point after labs #32, #38 and #34 (0.051
-   with it after lab #40, 0.071 after lab #50). Fails when in-group hostility pulls half as hard (`outrage_appeal` 0.6:
-   -0.003 against no learning, the rise undecided at 0.002; at 0.4 both fail, -0.021 and -0.011), as in v0.3 (-0.020 and
-   -0.008), and in the checking habits world at hub #23's final defaults (rise -0.027, and -0.013 against no
-   learning; 13.2), where the share fell over the year.
+   learning, a pass (13.4; 0.091 and 0.051 after lab #40, 0.062 and 0.023, undecided, before it). Fails when in-group
+   hostility pulls half as hard (`outrage_appeal` 0.6: -0.003 against no learning, the rise undecided at 0.002;
+   at 0.4 both fail, -0.021 and -0.011), as in v0.3 (-0.020 and -0.008), and in the checking habits world at
+   hub #23's final defaults (rise -0.027, and -0.013 against no learning; 13.2), where the share fell over the year.
+
+   Since lab #38 the exposure contagion (7.5) raises the Outrage share too, without learning, from what authors
+   see. Round 5 measured the four cells at the defaults on seeds 1 to 16 (lab #61; the registered run was fact 2
+   with the contagion at 0, the right-hand column):
+
+   | Rise of Outrage's share of posts | Contagion on (0.29) | Contagion off |
+   | --- | --- | --- |
+   | learning on (0.1) | 0.1104 | 0.0423 |
+   | learning off | 0.0388 | 0.0024 |
+
+   Learning from likes alone still raises Outrage's share: without the contagion the rise is 0.0423 (0.0377
+   to 0.0469), a pass, and it is 0.0399 (0.0349 to 0.0449) more than the rise without learning, a pass. That rise is
+   38% of the rise with both, and the rise with the contagion alone is 35% of it. Learning alone adds 0.040 over
+   neither, the contagion alone 0.036 and both together 0.108, so about 0.032, 29% of the rise, is the two
+   reinforcing each other: learned outrage fills feeds, which raises hostile exposure. Neither carries most of the
+   rise: each alone gives a bit over a third. The learning check subtracts the arm without learning, so the
+   contagion alone cancels in it, but the check is partly confounded: with the contagion on it measures learning
+   together with that interaction. (At the fixed point after labs #32, #38 and #34 the rise without the contagion
+   was 0.019 and the check read 0.016 without the contagion and 0.023 with it.)
+
+   A faster learning rate gives a smaller effect, with the contagion and without it (8 seeds; the rise, then the
+   learning effect):
+
+   | `learning_rate` | Contagion on | Contagion off |
+   | --- | --- | --- |
+   | 0.05 | 0.1125; 0.0731 | 0.0450; 0.0417 |
+   | 0.1 (default) | 0.1104; 0.0710 | 0.0411; 0.0378 |
+   | 0.2 | 0.0765; 0.0371 | 0.0260; 0.0226 |
+
+   A reading of that fall, from the code and not tested by a run: it does not come from the contagion, since it
+   shows as clearly without it. The learner keeps one running mean per style, updated only for the style it wrote,
+   chooses by a softmax over those means and lets unwritten styles drift back to their intrinsic value (7.5). Such
+   a learner turns away from the style whose rewards vary most, and more so the faster it learns: one bad draw, for
+   Outrage a removal or a strike, lowers the value at once, and the style is then written, and so corrected, less
+   often, while a slow learner averages over more posts before it turns away. The sweep is flat from 0.05 to 0.1
+   and falls at 0.2, which fits the reading and does not prove it.
 3. A chronological feed cuts time spent, barely moves polarisation in three months, and shifts exposure from incivility
    toward untrustworthy content. Guess et al. (2023) found on Facebook and Instagram during the 2020 US election that
    the chronological feed cut time spent and left polarisation and other attitudes unchanged over three months; it also
@@ -3579,6 +3905,22 @@ the defaults are in 13.4.
    rises to 6.048, above its band. The two exposure checks need a ranked year before the switch, so their test runs for
    365 days, at `N` = 2,000 since lab #50 (at 1,000 the toxic check fell below its bound on the seed mean while the fact
    passes at full size; 13.4).
+
+   The polarisation bound of 0.05 has no derivation (round 5, lab #63). It is a relative difference between two
+   whole platforms over days 80 to 90, it has stood since the first implementation, and nothing in the record or in
+   the study yields 5% of the level. Guess et al. (2023) report their estimates in standard deviations: they were
+   powered to detect d = 0.032 and found no significant effect, and a secondary compilation of their supplement
+   gives about 0 within +-0.03 SD on Facebook and +-0.02 SD on Instagram. A like-for-like reading, by a rule fixed
+   on lab #63 before it was read: on lab #33's switch design (the two arms of V5, a random 0.2 of the regular users
+   on the chronological feed for the last 90 days under the integrity preset, seeds 1 to 16) the treated's
+   polarisation changes by -0.0131 SD against the placebo (-0.0230 to -0.0033), inside -0.03 to +0.03: a pass,
+   reported and not required, read by a script from recorded runs and not a row of the battery. Fact 3's registered
+   check and its bound stay as they are.
+
+   The size of fact 3's misinformation shift depends on the order of posts within a day (section 16): in the
+   diagnostic build with a neutral order the misinformation ratio falls from 1.82 to 1.07 (1.02 to 1.13), undecided
+   against its lower bound of 1.05, while the time check and the toxic ratio (0.70, and 0.73 under the neutral
+   order) keep their verdicts.
 4. Forwarding limits slow viral spread. With `reshare_depth_cap` 1 the largest share cascades shrink to between 0.3
    and 0.85 of their size without a cap. de Freitas Melo et al. (2019) modelled WhatsApp's limits. Fails when nothing
    impulsive drives sharing (`outrage_appeal`, `arousal_appeal` and `social_proof` 0: ratio 0.897, 0.867 to 0.928),
@@ -3609,6 +3951,10 @@ the defaults are in 13.4.
    final defaults, it was -0.329 and failed, because more reading dilutes the bot farms and makes the integrity preset's
    feed worth more than its time (13.2). The effect builds up over the year (section 16), so its test runs for 365 days,
    at `N` = 2,000.
+   Round 5 found two more things the effect rests on (13.3's conditions, 16 seeds): the size of the society, with -0.002
+   (-0.037 to +0.032) at 1,000 people, undecided, +0.060 at 2,000 and +0.115 at 4,000; and the order of posts within a
+   day, since in the diagnostic build with a neutral order the effect at the fitted value of time is -0.038 (-0.067 to
+   -0.009), a fail (section 16).
 7. A week without notifications barely changes use or wellbeing. Under the integrity preset, a notifications-off
    experiment (13.2) switches the platform's notifications off for every regular user for the last 7 days of the run,
    and its placebo on the same seed draws the same people and changes nothing. Real minus placebo, the treated group's
@@ -3681,6 +4027,9 @@ the defaults are in 13.4.
   at the fixed point after labs #32, #38 and #34, at `N = 2,000` it was -0.103 standard deviations after 120 days, 0.001
   after 240 and 0.066 after 365 (8 seeds each); after 365 days the mean of seeds 1 to 4 is -0.028 at `N = 600`, -0.003
   at `N = 1,000`, 0.036 at `N = 1,500` and 0.081 at `N = 2,000`.
+  At the constants of lab #50, on 16 seeds (round 5, 13.3's conditions), it is -0.002 (-0.037 to +0.032) at `N = 1,000`,
+  undecided, 0.060 at `N = 2,000` and 0.115 at `N = 4,000`: about 0 at the browser's default size and twice as large at
+  4,000 people. Its sign at the fitted value of time also rests on the order of posts within a day (below).
 - Notifications are modelled thinly, and their calibration (13.2, fact 7) rests on field figures that fit the
   model loosely:
 
@@ -3720,9 +4069,11 @@ the defaults are in 13.4.
   a post meets more of its reach here than it would in the field.
 - Exposure shapes posting only through the style choice, from the previous day's feed (7.5): it does not raise the
   intensity of a hostile post, a civil feed pulls toward civility only by lowering the hostile share, and the response
-  is linear in that share, where the field's looks convex. It carries most of fact 2's rise of the Outrage share of
-  posts (0.043 of 0.062 at the fixed point after labs #32, #38 and #34), so fact 2's learning check measures social
-  learning only together with its interaction with the contagion (15).
+  is linear in that share, where the field's looks convex. At the defaults learning alone gives 38% of fact 2's rise
+  of the Outrage share of posts and the contagion alone 35%, and the rest is the two reinforcing each other (round 5,
+  section 15; at the fixed point after labs #32, #38 and #34 the contagion carried 0.043 of a rise of 0.062), so with
+  the contagion on, fact 2's learning check measures social learning together with its interaction with the
+  contagion. Nothing out of sample tests either of them (the limit on the out-of-sample battery, below).
 - The prevalence of toxicity rests on two profile steps and a noisy target. Lab #40 lowered Outrage's toxicity from 0.35
   to 0.30 so that toxic posts make 3.2% of the integrity preset's impressions, band 2.2% to 4.2% (Guess et al. 2023's
   uncivil content on Facebook; 4.1, 13.1): 0.0418 when the profile was chosen and 0.0433 after the refits, on 8 seeds,
@@ -3767,8 +4118,12 @@ the defaults are in 13.4.
   recommendations, which a chronological feed never shows. Since lab #33 fact 3's two exposure checks use a mid-run
   switch of part of the population instead (13.2, 13.4); they pass there (toxic 0.696, misinformation 1.806 at the
   constants of lab #50) and are required since. What follows describes a platform that is chronological from day 0, the
-  design they had before, as measured at hub #23's final defaults. Such a platform therefore never follows bots or the
-  prolific sources that post misinformation, while in the ranked feeds misinformation rides on bot-inflated engagement.
+  design they had before, as measured at hub #23's final defaults. Such a platform gains no follows through
+  recommendations, the route by which a ranked feed brings bots and the prolific sources that post misinformation to
+  people who do not follow them, while in the ranked feeds misinformation rides on bot-inflated engagement. It is not
+  true that it never follows bots, as this item said until round 5: the active bots are in the attachment pool on
+  day 0 and for every joiner (3.4), and under the shipped order within a day a followed bot's post stands at the top
+  of a chronological feed (6.2, and the item on that order below).
   So the model fails the field direction of Guess et al. (2023): over days 30 to 90 the chronological feed shows 0.64 of
   the integrity preset's misinformation impressions where the field found about two thirds more (fact 3, then a known
   limit), and it shows an eighth of the Engagement ranking's outrage impressions (0.055 against 0.460 over the second
@@ -3807,7 +4162,115 @@ the defaults are in 13.4.
   wellbeing, so answers collected after sessions are lower; with a larger pleasure scale the same lever would raise
   them.
 - Summaries are taken while the population still moves: the pool of never-users drains, so the user share keeps
-  falling after the first year under every design, and results depend on the run length.
+  falling after the first year under every design, and results depend on the run length. Of the 17 checks of the
+  headline claims two change verdict between 180, 365 and 730 days, H7 and H8, and twelve keep their verdict while
+  two of their three intervals do not overlap (round 5, 13.3).
+
+The limits below were found in round 5 (2026-11-29), by the adversarial review and the second code review. Each is
+recorded with its size where one was measured; none is fixed.
+
+- The order of posts within a day is an artefact of post ids (6.2, 12). Posts of one day are ordered by post id,
+  descending, and a day's posts are written by people in ascending index and then by the bots, so every "newest
+  first" puts the day's bot posts first and then the posts of people with high indices. The chronological feed
+  uses that order, and so does the cut of in-network candidates to the cap in every ranked feed, where the cut
+  binds (79.8 of 80 candidates a feed). Among people it is a fixed inequality of reach between otherwise equal
+  authors; index is independent of traits, so it biases no comparison by archetype or partisanship. For the bots
+  it is a large advantage. It is a defect of the model as shipped. A diagnostic build (the lab's gitignored
+  `exports/recs6/c1-diag/`) gives every post a fixed pseudo-random place within its day, the same for every viewer,
+  in both places. Its constants are not refitted, so each difference mixes the removed order with a calibration
+  made under it: the build sizes the defect and decides nothing. The bots' share of what V5's participants read on
+  the last day, under the integrity preset, seeds 1 to 16:
+
+  | Order within a day | Chronological arm | Ranked arm (placebo) |
+  | --- | --- | --- |
+  | shipped (post ids, descending) | 0.460 (0.434 to 0.486) | 0.404 (0.385 to 0.424) |
+  | neutral (diagnostic) | 0.165 (0.154 to 0.176) | 0.275 (0.263 to 0.287) |
+  | paired difference | -0.295 (-0.318 to -0.272) | -0.129 (-0.145 to -0.113) |
+
+  A viewer's bot impressions a day fall from 4.25 of 9.20 to 1.36 of 8.22 on the chronological arm and from 4.03
+  of 9.93 to 2.65 of 9.63 on the ranked arm. The order gives the bots nearly two thirds of their share of a
+  chronological feed and a third of their share of a ranked one, and it decides which feed shows more of them: the
+  chronological one under the shipped order, the ranked one under a neutral order. Of the 52 required checks of the
+  three batteries (the default world, seeds 1 to 16; 13.3's conditions) five change verdict under the neutral
+  order:
+
+  | Check | Shipped order | Neutral order |
+  | --- | --- | --- |
+  | Fact 3, misinformation share, chronological over ranked (band from 1.05) | 1.82, pass | 1.07 (1.02 to 1.13), undecided |
+  | Fact 6, the break's wellbeing gain in SDs (band 0.02 to 0.25) | +0.060, pass | -0.038 (-0.067 to -0.009), fail |
+  | H8, harm index with the see-less weight at 5 minus 0 (band above 0) | +0.052, pass | -0.044 (-0.068 to -0.020), fail |
+  | V1, toxic share of the treated's impressions (band -0.35 to -0.02) | -0.004, undecided | -0.081 (-0.125 to -0.037), pass |
+  | V10, misinformation share (band -0.8 to -0.05) | -0.084, pass | -0.045 (-0.072 to -0.017), undecided |
+
+  Not moved: fact 1's Outrage difference (0.576 and 0.574), fact 3's time check and toxic ratio (0.70 and 0.73), H1
+  to H7, all of H9, V5's half (1.36 and 1.09, still a pass) and its extremes (1.72 and 1.66, still a fail), V6's
+  likes (0.58 and 0.62, still a fail) and V1's time in standard deviations (-0.147, still outside the field's
+  interval). So three results rest on the order of ids within a day: the see-less backfire (H8), the size of "more
+  misinformation under a chronological feed" (fact 3's ratio of 1.82 against 1.07, and V10's misinformation), and
+  the sign of fact 6 at the fitted value of time; and V1's toxic share would pass under a neutral order. The
+  coexistence claim, the amplification of outrage and the cost of a calmer feed do not rest on it. Fixing the
+  order needs a model round, with the refits, a new atlas and the batteries read again; the diagnostic says what to
+  expect, not what will be found.
+- Nothing remembers what a person saw on earlier days (6.1). A post is a candidate for the same viewer on each day
+  of its life, three by default, and each showing draws a like, a reply, a share, a belief and a follow afresh;
+  only a report is limited to one per account and post. So every per-impression rate calibrated at about 16 items
+  a day counts re-reads as items; likes per post, the observed rates of 6.3, social proof, the bridging score and
+  engagement payouts can count one person several times; and the engagement index of a feed does not fall when it
+  has nothing new to show. The size is not measured: no metric counts the repeats.
+- Counts that do not scale with the society. These stay fixed whatever `N` is: the 20 brigade targets a group (3.5); the
+  block list of at most 32 accounts, filled pair by pair (3.3, 6.9); the 30 initial follows and a joiner's 10, so that
+  chance mutual follows thin out as about 500 / U for U users; the 50 impressions before a note counts (6.8); the priors
+  of 20 impressions in `P_obs` and in the review queue (6.3, 6.7); like counts read on a log scale (7.1); a payout
+  threshold in followers (70 in `max-engagement`); and a review capacity that is less than one review a day at 1,000
+  people. Which of them moves which result is not tested. The model's size is 2,000 people and its horizon 365 days:
+  every number of this document is stated for them unless it names another size or horizon. Between 1,000, 2,000 and
+  4,000 people five of the 52 required checks change verdict (round 5, 13.3's conditions): fact 1's Outrage difference
+  (undecided at 2,000 on the band's edge, a pass at 1,000 and 4,000), fact 3's polarisation check (undecided at 4,000:
+  -0.049, -0.052 to -0.045, against 0.05), fact 6 (about 0 at 1,000, twice as large at 4,000, above), H8 (+0.013 at
+  1,000, -0.020 to +0.046, undecided; +0.052; +0.087) and V9 (a pass at 4,000 only). Fifteen more keep their verdict
+  while two of their three intervals do not overlap, among them H7 (-1.86, -2.73 and -3.73 harassment events per 1,000
+  users). The browser build starts at 1,000 people (`default_population` in `crates/incentive-app/src/lab/mod.rs`),
+  where fact 6 is about 0 and the see-less backfire is undecided. The default is not changed in this round: that is the
+  owner's decision.
+- The harm index (9.3) counts sanctions of bots as wrongful, and its scales are judgements. The count of false positives
+  has no test for a bot author, while the cost of a wrongful sanction reaches people only (7.2); by the code review's
+  arithmetic, not a measurement, about 30% of the default design's false positives are sanctions of the farms' posts.
+  The five scales (0.2, 20, 0.3, 0.2 and 20) were set by judgement, and a claim can turn on them: H8's sign does (13.3:
+  +0.048 as defined, +0.019 with an interval through 0 at a toxic scale of 0.15, -0.010 at 0.10, +0.006 at a harassment
+  scale of 40). Where a claim rests on the index, the direct measures stand beside it.
+- Imitation happens less often than `imitation_rate` says (7.5). The code picks one followed account at random and
+  imitates it only if that account is a person with a higher `reward_ema`; a pick of a bot, or of a person with a
+  lower value, does nothing. The effective rate is therefore at most about half of `imitation_rate`. And
+  `reward_ema` is a mean over the author's last 7 posts, not the 7-day mean of 3.3.
+- The origin of an item reached by two routes depends on account ids. A post that reaches a viewer both from its
+  followed author and through a followed account's reshare is a candidate once (13.2), under whichever of the two
+  accounts has the lower id. That decides whether the item counts as a reshare in the measures of where the
+  treated's items came from (9.2; labs #48 and #51) and, since a reshare carries the day of the reshare, where the
+  item stands in the newest-first order.
+- The integrity preset's feed against the field. Bots write 0.40 of what its readers see on the ranked feed
+  and 0.46 on the chronological one (the table above), from 71 accounts beside 2,000 people, and Outrage posts are
+  about 0.43 of its impressions (13.2, 13.3); the field reports political content at 13.5% of Facebook feeds and
+  uncivil content at 3.2%. The bots' share is mostly the order within a day (0.28 and 0.17 without it). The preset
+  is the model's realistic ranked feed, so this lies behind V5, V6 and fact 6; it is the first target of a model
+  round.
+- The out-of-sample battery, V1 to V10 (validation.md), does not test adaptation or churn. With learning,
+  imitation, the contagion, learned intensity and evasion all at rate 0, 19 of its 21 required checks keep their
+  verdict (V1's toxic share goes from undecided to fail and V9 from undecided to pass). With nobody leaving, 20 of
+  21 do; V9 then fails at an elasticity of exactly 0, since the ad load acts only through people leaving. All eight
+  checks that validation.md counts as genuine tests passed as registered keep their pass under both conditions.
+  Five of the eight lose it with hostility's appeal at 0, four with habit at 0 and two with a tenth of the bots:
+  the battery's passes depend on the appeal of hostility and on habit, and they do not test learning, imitation,
+  the contagion, learned intensity, evasion or churn (13.3's conditions; section 4.5 of validation.md).
+- Some levers and assumptions are inert at the defaults, so moving one alone shows no change, and no change is
+  then no sign of robustness (verified by reading the code; each is read somewhere). `interruption_cost` first: it
+  is charged only to notification-driven extra sessions, and by default there are none (6.1). The others, each
+  with its reason: `recheck_rate`, `notification_pull` and `extra_session_share` (no extra sessions);
+  `polarisation_backfire` (0); `subscription_elasticity` (the price factor is 1 at the reference price whatever the
+  elasticity, so it acts only where the price is varied with it); `living_income` and the money term of the reward
+  (no payouts under the default design); `polish_gain` and `quality_signal_noise` under the Engagement ranking
+  (nothing reads `Q_hat`); `demote_penalty` (the default removes); `noted_penalty` (no notes); `report_trust` (0);
+  and see-less marks at `w_see_less` 0, where people's marks are collected and never read and the bots file
+  none.
 
 ## References
 
@@ -3823,6 +4286,8 @@ the defaults are in 13.4.
 - Bail, C. A., Argyle, L. P., Brown, T. W., Bumpus, J. P., Chen, H., Hunzaker, M. B. F., Lee, J., Mann, M.,
   Merhout, F., & Volfovsky, A. (2018). Exposure to opposing views on social media can increase political
   polarization. *PNAS*, 115(37), 9216-9221. <https://doi.org/10.1073/pnas.1804840115>
+- Bouchaud, Chavalarias, & Panahi (2023). Crowdsourced audit of Twitter's recommender systems. *Scientific
+  Reports*, 13, 16815. <https://doi.org/10.1038/s41598-023-43980-4>
 - Brady, W. J., Wills, J. A., Jost, J. T., Tucker, J. A., & Van Bavel, J. J. (2017). Emotion shapes the diffusion of
   moralized content in social networks. *PNAS*, 114(28), 7313-7318. <https://doi.org/10.1073/pnas.1618923114>
 - Brady, W. J., McLoughlin, K., Doan, T. N., & Crockett, M. J. (2021). How social learning amplifies moral outrage

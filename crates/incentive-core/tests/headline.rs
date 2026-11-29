@@ -35,7 +35,13 @@ fn check(id: &str) {
 // hold on the mean of seeds 1 to 4 but not on every seed (report trust's
 // harassment cut: -1.62, -2.83, -0.30, +0.26 per 1,000; the see-less
 // penalty's harm rise: +0.085, +0.039, -0.040, +0.063), so they are left
-// to the runner at full size, where every seed holds (lab #31).
+// to the runner at full size, where every seed holds (lab #31). H9 is left
+// to it as well (lab #59): at this size and length design 34 keeps 0.7502 of
+// the most engaging design's engagement against a band above 0.75 (per
+// seed 0.755, 0.725, 0.777, 0.747), on the band's edge and outside it on two
+// seeds; its other three checks hold on every seed here (harm 0.30 of the
+// most engaging design's, engagement 1.16 times and harm 0.37 of the
+// engagement ranking's).
 
 #[test]
 fn calmer_feed_cuts_harm_more_than_engagement() {

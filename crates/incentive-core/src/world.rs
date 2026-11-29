@@ -116,8 +116,8 @@ pub(crate) struct TruthState {
     /// feed experiment, from its first day on (docs/model.md, 13.2).
     pub experiment: Option<Experiment>,
     /// Each individual's usage over the days before a notifications-off
-    /// experiment, its participants' baseline; empty otherwise, and emptied
-    /// on the experiment's first day.
+    /// experiment or a feed experiment, its participants' baseline; empty
+    /// otherwise, and emptied on the experiment's first day.
     pub baseline_usage: Vec<Usage>,
 }
 

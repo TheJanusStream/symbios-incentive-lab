@@ -77,7 +77,7 @@ pub fn run_facts(
                 interval_text(r, 4),
                 r.bound.text(),
                 means_text(r.passed).to_string(),
-                verdict(r.verdict, r.known_limit),
+                verdict(r),
                 scale_text(r),
             ]);
         }
@@ -109,6 +109,9 @@ pub fn run_facts(
          start, the mean over the seeds.",
         tally(&all_results)
     );
+    if let Some(line) = reported_line(&all_results) {
+        outln!("{line}");
+    }
     let dir = out.unwrap_or_else(|| report::default_out("facts"));
     report::ensure_dir(&dir)?;
     report::write_json(
@@ -135,13 +138,49 @@ fn select_facts(only: &[String]) -> Result<Vec<&'static Fact>, CliError> {
 }
 
 /// A check's interval verdict as text: `PASS`, `FAIL` or `UNDECIDED`, with a
-/// mark for a check the model is known to fail (docs/model.md, section 16).
-pub fn verdict(verdict: Verdict, known_limit: bool) -> String {
+/// mark for a check the model is known to fail (docs/model.md, section 16)
+/// and another for one that is reported and not required (lab #62).
+pub fn verdict(r: &CheckResult) -> String {
+    format!(
+        "{}{}",
+        r.verdict.label(),
+        mark(r.known_limit, r.reported_only)
+    )
+}
+
+/// The mark of a check that is not required, after its verdict or its
+/// label: a known limit, or a check reported and not required (lab #62);
+/// nothing for a required check.
+pub fn mark(known_limit: bool, reported_only: bool) -> &'static str {
     if known_limit {
-        format!("{} (known limit)", verdict.label())
+        " (known limit)"
+    } else if reported_only {
+        " (reported)"
     } else {
-        verdict.label().to_string()
+        ""
     }
+}
+
+/// A line on the checks that are reported and not required (lab #62), or
+/// `None` without one: the tally leaves them out, so their verdicts are
+/// counted here.
+pub fn reported_line(results: &[CheckResult]) -> Option<String> {
+    let reported: Vec<&CheckResult> = results.iter().filter(|r| r.reported_only).collect();
+    if reported.is_empty() {
+        return None;
+    }
+    let count = |v: Verdict| reported.iter().filter(|r| r.verdict == v).count();
+    Some(format!(
+        "Reported, not required: {} marked \"(reported)\", judged like any other, left out of the count of \
+         required checks, and no known limit; on the 95% interval {} pass, {} undecided, {} fail.",
+        match reported.len() {
+            1 => "1 check is".to_string(),
+            n => format!("{n} checks are"),
+        },
+        count(Verdict::Pass),
+        count(Verdict::Undecided),
+        count(Verdict::Fail)
+    ))
 }
 
 /// How every check computes a ratio effect, printed with the results.
@@ -173,9 +212,10 @@ pub fn interval_text(r: &CheckResult, digits: usize) -> String {
 }
 
 /// The closing line: how the required checks fare on their intervals and on
-/// the seed means, and how many known limits fail.
+/// the seed means, and how many known limits fail. A check that is reported
+/// and not required counts in neither ([`reported_line`]).
 pub fn tally(results: &[CheckResult]) -> String {
-    let required: Vec<&CheckResult> = results.iter().filter(|r| !r.known_limit).collect();
+    let required: Vec<&CheckResult> = results.iter().filter(|r| r.required()).collect();
     let count = |v: Verdict| required.iter().filter(|r| r.verdict == v).count();
     let (pass, fail, undecided) = (
         count(Verdict::Pass),
@@ -210,5 +250,86 @@ pub fn tally(results: &[CheckResult]) -> String {
              ({on_means} hold on the seed means); {limits_text}.",
             required.len()
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use incentive_core::{Bound, MeanInterval};
+
+    fn result(verdict: Verdict, passed: bool) -> CheckResult {
+        CheckResult {
+            label: "test",
+            effect: 0.1,
+            spread: 0.01,
+            threshold: 0.0,
+            bound: Bound::Between(0.0, 1.0),
+            interval: MeanInterval::of([0.09f32, 0.1, 0.11].into_iter()),
+            passed,
+            verdict,
+            known_limit: false,
+            reported_only: false,
+            scale: None,
+        }
+    }
+
+    /// A check that is reported and not required (lab #62) is marked as
+    /// such, never as a known limit, and counts neither among the required
+    /// checks nor among the known limits: the tally is what it is without
+    /// the row, and a line of its own counts it.
+    #[test]
+    fn a_reported_check_is_marked_and_left_out_of_the_tally() {
+        let required = vec![
+            result(Verdict::Pass, true),
+            result(Verdict::Undecided, true),
+            result(Verdict::Fail, false),
+        ];
+        let limit = CheckResult {
+            known_limit: true,
+            ..result(Verdict::Fail, false)
+        };
+        let reported = CheckResult {
+            reported_only: true,
+            ..result(Verdict::Fail, false)
+        };
+        assert_eq!(verdict(&required[0]), "PASS");
+        assert_eq!(verdict(&limit), "FAIL (known limit)");
+        assert_eq!(verdict(&reported), "FAIL (reported)");
+        let mut without = required.clone();
+        without.push(limit);
+        let mut with = without.clone();
+        with.push(reported.clone());
+        assert_eq!(tally(&with), tally(&without));
+        assert!(
+            tally(&with).starts_with(
+                "Required checks: 1 of 3 hold, 1 undecided, 1 fail on their 95% intervals (2 hold on \
+                 the seed means); 1 known limit fails."
+            ),
+            "{}",
+            tally(&with)
+        );
+        assert_eq!(reported_line(&without), None);
+        assert_eq!(
+            reported_line(&with).as_deref(),
+            Some(
+                "Reported, not required: 1 check is marked \"(reported)\", judged like any other, left \
+                 out of the count of required checks, and no known limit; on the 95% interval 0 pass, \
+                 0 undecided, 1 fail."
+            )
+        );
+        // A reported row that passes does not make "all required hold" less
+        // true, and one that fails does not break it.
+        let all = vec![result(Verdict::Pass, true), reported];
+        assert!(tally(&all).starts_with("All 1 required checks hold; 0 known limits fail."));
+        with.push(CheckResult {
+            reported_only: true,
+            ..result(Verdict::Pass, true)
+        });
+        assert!(
+            reported_line(&with)
+                .unwrap_or_default()
+                .contains("2 checks are marked")
+        );
     }
 }

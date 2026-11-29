@@ -226,6 +226,7 @@ const FEED_EXPERIMENT_METRICS: [M; experiment::FEED_MEASURES] = [
     M::FeedExperimentBotImpressions,
     M::FeedExperimentBotReshared,
     M::FeedExperimentBotRecommended,
+    M::FeedExperimentDwellSd,
 ];
 
 /// A ratio that does not exist when its denominator is 0: NaN, which

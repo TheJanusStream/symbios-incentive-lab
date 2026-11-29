@@ -44,6 +44,15 @@
 //!   informedness checks are judged in direction only (lab #48): the field's
 //!   knowledge indices are standardised on heterogeneous populations, and
 //!   informedness's spread here is too small for its SDs to map onto theirs.
+//! - V1 carries its time check a second time, in the field's unit (lab #62):
+//!   the field reports the change in standard deviations, and lab #31
+//!   registered it as a relative change. The second row divides the change by
+//!   the standard deviation across the treated of their daily time in the
+//!   week before the experiment and takes the field's interval as its band.
+//!   It was added after a review had estimated its value, so it is reported
+//!   and not required ([`Check::reported_only`]): judged and shown, never
+//!   counted among the required checks, and no known limit. The registered
+//!   check keeps its band and its place in the count.
 //! - Some checks carry other measures of the same quantity beside it
 //!   ([`Validation::others`]): reported, never judged.
 //! - Every ratio, relative change and elasticity is a ratio of seed means
@@ -447,6 +456,29 @@ const V1_CHECKS: &[Check] = &[
         -0.5,
         0.0,
     ),
+    // The time check again, in the unit the field reports it in (lab #62):
+    // the change in the treated's time per day over the standard deviation
+    // across the treated of their daily time in the week before the
+    // experiment, with the field's interval as its band (Nyhan et al. 2023:
+    // -0.02 s.d., 95% CI -0.050 to 0.004). Declared post hoc: a review had
+    // estimated about -0.12 SD from fact 7's spread before the row existed,
+    // so it is no test. It is reported and not required; the registered
+    // check above keeps its band and its verdict in the count. Last in the
+    // list, so the registered checks keep their numbers.
+    check(
+        "the treated's time per day, change in SDs (the field's unit)",
+        Measure::LastOver(
+            MetricId::FeedExperimentDwell,
+            MetricId::FeedExperimentDwellSd,
+        ),
+        Judge::Band {
+            effect: DIFF,
+            low: -0.050,
+            high: 0.004,
+        },
+    )
+    .with_scale(MetricId::FeedExperimentDwellSd)
+    .as_reported_only(),
 ];
 
 const V2_CHECKS: &[Check] = &[
@@ -500,6 +532,7 @@ const V3_CHECKS: &[Check] = &[
             high: -0.10,
         },
         known_limit: true,
+        reported_only: false,
         neutral: None,
         scale: None,
     },
@@ -905,6 +938,9 @@ static VALIDATIONS: [Validation; 10] = [
                 DIFF,
                 true,
             ),
+            // The same raw change as the registered time check's: the row in
+            // the field's unit divides it by the treated's spread (lab #62).
+            raw(RAW_TIME, MetricId::FeedExperimentDwell, DIFF, true),
         ],
         others: &[],
     },
@@ -1251,6 +1287,23 @@ mod tests {
             .collect();
         assert_eq!(limits.len(), 1);
         assert_eq!(limits[0].0, "V3");
+        // Only V1's time in the field's unit is reported and not required
+        // (lab #62), the last of V1's rows, under both designs; it is no
+        // known limit. The battery keeps its 21 required checks of 23.
+        for design in [|v: &Validation| v.fact, |v: &Validation| v.engagement] {
+            let checks = || all.iter().flat_map(|v| design(v).checks.iter());
+            assert_eq!(checks().count(), 23);
+            assert_eq!(checks().filter(|c| c.required()).count(), 21);
+            let reported: Vec<&Check> = checks().filter(|c| c.reported_only).collect();
+            assert_eq!(reported.len(), 1);
+            assert!(!reported[0].known_limit);
+            let last = design(&all[0]).checks.last().expect("checks");
+            assert!(std::ptr::eq(reported[0], last));
+            assert_eq!(
+                last.label,
+                "the treated's time per day, change in SDs (the field's unit)"
+            );
+        }
         // Exactly the effects in standard deviations carry their scale.
         for v in all {
             for c in v.fact.checks {
@@ -1376,6 +1429,81 @@ mod tests {
                 assert!(c.run.feed_experiment.is_none() && c.run.deactivation.is_none());
             }
         }
+    }
+
+    /// V1's time has two rows (lab #62): the registered relative change,
+    /// required, with lab #31's band, and the same change in standard
+    /// deviations of the treated's time, reported and not required, with
+    /// the field's interval as its band. On one seed the second is the raw
+    /// change over the standard deviation it reports.
+    #[test]
+    fn v1_reports_its_time_in_the_fields_unit_beside_the_registered_check() {
+        let v1 = &validations()[0];
+        for fact in [v1.fact, v1.engagement] {
+            let registered = &fact.checks[2];
+            assert_eq!(
+                registered.label,
+                "the treated's time per day, relative change"
+            );
+            assert!(registered.required() && registered.scale.is_none());
+            assert!(matches!(
+                registered.judge,
+                Judge::Band { effect: Effect::Relative { a: 0, b: 1 }, low, high }
+                    if low == -0.10 && high == 0.05
+            ));
+            let field = &fact.checks[4];
+            assert!(field.reported_only && !field.known_limit && !field.required());
+            assert_eq!(field.scale, Some(MetricId::FeedExperimentDwellSd));
+            assert!(matches!(
+                field.judge,
+                Judge::Band { effect: Effect::Difference { a: 0, b: 1 }, low, high }
+                    if low == -0.050 && high == 0.004
+            ));
+            assert!(matches!(
+                field.measure,
+                Measure::LastOver(
+                    MetricId::FeedExperimentDwell,
+                    MetricId::FeedExperimentDwellSd
+                )
+            ));
+        }
+        let run = FactRun {
+            seeds: vec![1],
+            population: 300,
+            days: 120,
+        };
+        let histories: Vec<Vec<Vec<DailyMetrics>>> = v1
+            .fact
+            .configs(&run, 1)
+            .into_iter()
+            .map(|config| {
+                let mut sim = Simulation::new(config).expect("valid");
+                sim.run_to_end();
+                vec![sim.history().to_vec()]
+            })
+            .collect();
+        let results = v1.fact.evaluate(&histories);
+        let raws = v1.raw_changes(&histories);
+        let (field, raw) = (&results[4], &raws[4]);
+        assert_eq!((raw.label, raw.effect), (raws[2].label, raws[2].effect));
+        let sd = field.scale.expect("the SD used");
+        assert!(sd.is_finite() && sd > 0.0, "{sd}");
+        assert!(
+            (field.effect - raw.effect / sd).abs() < 1e-4,
+            "{} against {} / {sd}",
+            field.effect,
+            raw.effect
+        );
+        // The arms share the standard deviation: they are one run until the
+        // experiment starts and assign the same people.
+        let sds: Vec<f32> = histories
+            .iter()
+            .map(|h| Measure::Last(MetricId::FeedExperimentDwellSd).of(&h[0]))
+            .collect();
+        assert_eq!(sds[0], sds[1]);
+        // The row decides nothing: the fact holds with or without it.
+        assert!(field.reported_only && !field.required());
+        assert_eq!(Fact::holds(&results), Fact::holds(&results[..4]));
     }
 
     #[test]
