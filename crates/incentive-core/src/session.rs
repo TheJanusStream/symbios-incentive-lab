@@ -421,10 +421,26 @@ fn record_impression(
     // Truth-side measurement only (docs/model.md, 9.2): reach by the
     // author's partisanship, impressions by a feed experiment's treated
     // group, and the like probability's terms. Nothing reads them back.
+    // Reshares are in-network, so an item is reshared, recommended or
+    // direct in-network (lab #51).
+    let reshared = c.via.is_some();
+    let recommended = !c.in_network;
     if let Some(band) = partisan_band(&truth.partisanship_rank, author) {
-        state.today.partisan_half_items += u32::from(band.half);
-        state.today.extreme_items += u32::from(band.extreme);
-        state.today.middle_items += u32::from(band.middle);
+        let today = &mut state.today;
+        today.partisan_half_items += u32::from(band.half);
+        today.extreme_items += u32::from(band.extreme);
+        today.middle_items += u32::from(band.middle);
+        today.partisan_half_reshared += u32::from(band.half && reshared);
+        today.partisan_half_recommended += u32::from(band.half && recommended);
+        today.extreme_reshared += u32::from(band.extreme && reshared);
+        today.extreme_recommended += u32::from(band.extreme && recommended);
+        today.middle_reshared += u32::from(band.middle && reshared);
+        today.middle_recommended += u32::from(band.middle && recommended);
+    }
+    if post.author_is_bot {
+        state.today.bot_items += 1;
+        state.today.bot_reshared += u32::from(reshared);
+        state.today.bot_recommended += u32::from(recommended);
     }
     if truth
         .experiment

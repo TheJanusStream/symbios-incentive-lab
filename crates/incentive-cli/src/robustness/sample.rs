@@ -79,8 +79,12 @@ pub const DOCUMENTED_RANGES: [(&str, f64, f64); 50] = [
     ("world.spillover_rate", 0.0, 0.05),
     ("world.polarisation_backfire", 0.0, 1.0),
     ("world.credulity_scale", 0.0, 2.0),
-    ("world.subscription_price", 1.0, 4.0),
-    ("world.subscription_uptake", 0.01, 0.12),
+    // Written for hub #23's defaults (price 1.87, uptake scale 0.0585, as
+    // 1-4 and 0.01-0.12) and scaled by lab #31's rule to the code's defaults
+    // (2.03 and 0.1235: factors 1.0856 and 2.111) once lab #50's uptake
+    // scale left its range.
+    ("world.subscription_price", 1.086, 4.342),
+    ("world.subscription_uptake", 0.02111, 0.2533),
     ("world.subscription_elasticity", 0.5, 2.0),
     ("world.base_session_items", 5.0, 60.0),
     ("world.recheck_rate", 0.0, 40.0),
@@ -117,11 +121,11 @@ pub const TEXT_DEFAULTS: [(&str, f64); 7] = [
 /// the users a year on the rescaled stay utility, docs/model.md 13.1);
 /// `outgroup_like_cut`, a world assumption since lab #36, explores its whole
 /// catalogue range, 0 to 1; `exposure_contagion` (lab #38) explores from off
-/// to twice its calibrated default of 0.28, 0 to 0.56.
+/// to twice its calibrated default of 0.29, 0 to 0.58.
 pub const JUDGEMENT_RANGES: [(&str, f64, f64); 3] = [
     ("world.leave_threshold", -0.1, 0.1),
     ("world.outgroup_like_cut", 0.0, 1.0),
-    ("world.exposure_contagion", 0.0, 0.56),
+    ("world.exposure_contagion", 0.0, 0.58),
 ];
 
 /// Which global ranges to use: [`DOCUMENTED_RANGES`], the revised ranges of
@@ -778,7 +782,7 @@ mod tests {
         // exposure_contagion: off to twice its default (lab #38).
         assert_eq!(
             global_of(&revised, "world.exposure_contagion"),
-            Some(((0.0, 0.56), RangeSource::Judgement))
+            Some(((0.0, 0.58), RangeSource::Judgement))
         );
     }
 
@@ -903,8 +907,8 @@ mod tests {
         };
         // Scales: default/1.5 to 1.5 x default.
         close(range("world.outrage_appeal"), (0.8, 1.8));
-        close(range("world.time_cost"), (0.035 / 1.5, 0.0525));
-        close(range("world.exposure_contagion"), (0.28 / 1.5, 0.42));
+        close(range("world.time_cost"), (0.03 / 1.5, 0.045));
+        close(range("world.exposure_contagion"), (0.29 / 1.5, 0.435));
         // A negative scale keeps its order.
         close(range("world.stop_bias"), (-3.75, -2.5 / 1.5));
         // Shares: default +- 0.15, clamped to [0, 1] and the catalogue.

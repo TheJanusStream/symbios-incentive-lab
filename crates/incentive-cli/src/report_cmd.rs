@@ -220,8 +220,8 @@ const CHECKING_EFFECTS: &[MetricId] = &[
     MetricId::BotEngagementShare,
     MetricId::RegrettedShare,
 ];
-/// Twice the default subscription price of 1.99 (8.3, 13.2).
-const DOUBLE_PRICE: &[&str] = &["world.subscription_price=3.98"];
+/// Twice the default subscription price of 2.03 (8.3, 13.2).
+const DOUBLE_PRICE: &[&str] = &["world.subscription_price=4.06"];
 const PRICE_EFFECTS: &[MetricId] = &[
     MetricId::SubscriberShare,
     MetricId::AdRevenue,
@@ -663,7 +663,7 @@ const COMPARISONS: &[Named] = &[
         ratio: true,
     },
     Named {
-        label: "The subscription price doubled (`subscription_price` 3.98 against 1.99)",
+        label: "The subscription price doubled (`subscription_price` 4.06 against 2.03)",
         a: PLAIN_ER,
         b: Side {
             preset: ER,
@@ -1164,6 +1164,21 @@ mod tests {
         assert_eq!(
             side_text(&THRESHOLD_03, &["world.evasion_rate=0"]),
             "Engagement ranking with `evasion_rate` 0, `classifier_threshold` 0.3"
+        );
+    }
+
+    /// The doubled-price comparison doubles the default price, whatever a
+    /// refit sets it to (lab #50 moved it from 1.99 to 2.03).
+    #[test]
+    fn the_doubled_price_is_twice_the_default() {
+        let doubled: f32 = DOUBLE_PRICE[0]
+            .strip_prefix("world.subscription_price=")
+            .and_then(|v| v.parse().ok())
+            .expect("a price assignment");
+        let default = Config::default().world.subscription_price;
+        assert!(
+            (doubled - 2.0 * default).abs() < 1e-4,
+            "{doubled} against {default}"
         );
     }
 

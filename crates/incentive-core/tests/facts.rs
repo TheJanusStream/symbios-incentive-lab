@@ -67,10 +67,19 @@ fn social_reward_teaches_outrage() {
 /// ratio is at 0.721 (0.045) and the misinformation ratio at 1.654 (0.116),
 /// each at least eight standard errors inside its band: the cheapest size
 /// with a reliable margin (at `N = 2,000` after 240 days, 0.664 and 1.278,
-/// about four).
+/// about four). After lab #50's milder Outrage posts the toxic ratio at
+/// `N = 1,000` fell to 0.460 (0.172), below its lower bound of 0.5, while
+/// at full size the toxic check passes (8 seeds: 0.696, 0.568 to 0.836) and
+/// the fact holds on its seed means (its polarisation check is undecided
+/// there). By the rule of lab #50 for a test that fails at its size while
+/// its fact holds at full size, it takes the smallest larger size the integration tests
+/// already use, fact 6's `N = 2,000` for 365 days, with the band and the
+/// seeds unchanged: there the toxic ratio is 0.677 (0.215) and the
+/// polarisation check 0.0485 (0.0037), both inside their bounds on the
+/// seed mean.
 #[test]
 fn chronological_feed_cuts_time_and_barely_moves_polarisation() {
-    check_sized("chronological-feed", 1_000, 365);
+    check_sized("chronological-feed", 2_000, 365);
 }
 
 #[test]
@@ -86,8 +95,9 @@ fn harassment_drives_targets_away() {
 /// The deactivation fact needs the whole year: its effect builds up over
 /// the year. With the paired design (docs/model.md, 13.2) the per-seed
 /// effects scatter widely (standard deviation about 0.07 at full size), and
-/// at the default `time_cost` (0.06) the effect lies close to its lower
-/// bound of 0.02, so the size is chosen by what this test judges, the mean of
+/// at the default `time_cost` of the time (0.06 in hub #23's round; 0.03
+/// since lab #50) the effect lies close to its lower bound of 0.02, so the
+/// size is chosen by what this test judges, the mean of
 /// seeds 1 to 4 after 365 days, at the default and its neighbours on the
 /// calibration grid (0.055 and 0.065). In the round of hub #23 only the full
 /// size held the bound at both neighbours (at `N = 1,500`, 0.017 at 0.055).

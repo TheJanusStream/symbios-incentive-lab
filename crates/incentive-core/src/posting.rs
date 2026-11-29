@@ -192,6 +192,12 @@ pub(crate) fn write_posts(world: &mut World, ctx: &DayCtx) {
             }
             let toxicity = post.toxicity;
             exposure.count_post(&mut world.tally.contagion, style);
+            // Measurement only (lab #54): the intensity this hostile post
+            // was written with.
+            if style.is_hostile() {
+                world.tally.hostile_intensity += f64::from(profile.intensity);
+                world.tally.hostile_intensity_posts += 1;
+            }
             world.posts.push(post);
             world.accounts.recent_posts[i].push(id);
             world.tally.posts_by_style[style.index()] += 1;
@@ -318,6 +324,53 @@ mod tests {
             lifted.iter().filter(|p| !p.author_is_bot).count()
         );
         assert_eq!(c.exposed_hostile as usize, hostile(&lifted));
+    }
+
+    /// The learned-intensity diagnostic (lab #54) by hand: on day 0, with
+    /// every person given their own intensity, the mean over the human
+    /// hostile posts of their authors' intensity; NaN on a day without one.
+    #[test]
+    fn the_hostile_intensity_is_the_mean_over_human_hostile_posts() {
+        use crate::metrics::MetricId;
+        let mut config = Config::default();
+        config.run.population_size = 600;
+        let mut world = init::build_world(&config);
+        for (i, person) in world.people.iter_mut().enumerate() {
+            person.state.today.opened = person.state.is_user;
+            person.state.intensity = (i % 11) as f32 / 10.0;
+        }
+        let ctx = DayCtx {
+            config: &config,
+            day: 0,
+        };
+        let empty = crate::measure::measure(&world, &ctx);
+        assert!(empty.get(MetricId::HostileIntensity).is_nan());
+        write_posts(&mut world, &ctx);
+        let intensities: Vec<f64> = world
+            .posts
+            .iter()
+            .filter(|p| !p.author_is_bot && p.style.is_hostile())
+            .map(|p| f64::from(world.people[p.author as usize].state.intensity))
+            .collect();
+        assert!(
+            intensities.len() > 10,
+            "{} hostile posts",
+            intensities.len()
+        );
+        let want = intensities.iter().sum::<f64>() / intensities.len() as f64;
+        let got = crate::measure::measure(&world, &ctx).get(MetricId::HostileIntensity);
+        assert!((f64::from(got) - want).abs() < 1e-6, "{got} against {want}");
+        assert_eq!(
+            world.tally.hostile_intensity_posts as usize,
+            intensities.len()
+        );
+        // Bots write hostile posts too, but only people's posts count.
+        let bot_hostile = world
+            .posts
+            .iter()
+            .filter(|p| p.author_is_bot && p.style.is_hostile())
+            .count();
+        assert!(bot_hostile > 0);
     }
 
     #[test]

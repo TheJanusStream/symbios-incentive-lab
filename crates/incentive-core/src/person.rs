@@ -154,6 +154,20 @@ pub(crate) struct DayAccumulators {
     pub partisan_half_items: u32,
     pub extreme_items: u32,
     pub middle_items: u32,
+    /// Of each of those, the items a followed account's reshare brought and
+    /// the recommended items; the direct in-network items are the rest
+    /// (docs/model.md, 9.2; lab #51).
+    pub partisan_half_reshared: u32,
+    pub partisan_half_recommended: u32,
+    pub extreme_reshared: u32,
+    pub extreme_recommended: u32,
+    pub middle_reshared: u32,
+    pub middle_recommended: u32,
+    /// Of today's impressions, those of bot posts, and of them the reshared
+    /// and the recommended ones, as above (lab #51).
+    pub bot_items: u32,
+    pub bot_reshared: u32,
+    pub bot_recommended: u32,
     /// Summed toxicity of the posts the person wrote today.
     pub post_toxicity: f32,
     /// Shares the person made today.

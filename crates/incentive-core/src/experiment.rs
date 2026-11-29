@@ -27,7 +27,7 @@
 
 use crate::config::{Config, FeedExperimentKind, NOTIFICATIONS_OFF_BASELINE_DAYS};
 use crate::content::Post;
-use crate::person::{Person, PersonState};
+use crate::person::{DayAccumulators, Person, PersonState};
 use crate::rng::{self, Stream};
 use crate::world::{DayCtx, World, partisan_band};
 
@@ -92,6 +92,9 @@ struct Exposure {
     partisan_half: u32,
     extreme: u32,
     middle: u32,
+    /// Those impressions and the impressions of bot posts by where the
+    /// items came from (lab #51).
+    sources: Sources,
     /// Posts written and their summed toxicity.
     posts: u32,
     post_toxicity: f64,
@@ -114,10 +117,58 @@ impl Exposure {
         self.partisan_half += today.partisan_half_items;
         self.extreme += today.extreme_items;
         self.middle += today.middle_items;
+        self.sources.add_day(today);
         self.posts += today.posts;
         self.post_toxicity += f64::from(today.post_toxicity);
         self.shares += today.shares;
         self.shared_truth += f64::from(today.shared_truth);
+    }
+}
+
+/// Impressions by where the items came from (docs/model.md, 9.2; lab #51):
+/// of the posts by the more partisan half, the most partisan tenth and the
+/// middle fifth of authors, those a followed account's reshare brought and
+/// the recommended ones; and the impressions of bot posts, with the same
+/// split. Reshares are in-network, so the direct in-network items are the
+/// rest: the band's or the bots' impressions less both parts.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Sources {
+    half_reshared: u64,
+    half_recommended: u64,
+    extreme_reshared: u64,
+    extreme_recommended: u64,
+    middle_reshared: u64,
+    middle_recommended: u64,
+    bot: u64,
+    bot_reshared: u64,
+    bot_recommended: u64,
+}
+
+impl Sources {
+    /// Adds a person's day that just ended.
+    fn add_day(&mut self, today: &DayAccumulators) {
+        self.half_reshared += u64::from(today.partisan_half_reshared);
+        self.half_recommended += u64::from(today.partisan_half_recommended);
+        self.extreme_reshared += u64::from(today.extreme_reshared);
+        self.extreme_recommended += u64::from(today.extreme_recommended);
+        self.middle_reshared += u64::from(today.middle_reshared);
+        self.middle_recommended += u64::from(today.middle_recommended);
+        self.bot += u64::from(today.bot_items);
+        self.bot_reshared += u64::from(today.bot_reshared);
+        self.bot_recommended += u64::from(today.bot_recommended);
+    }
+
+    /// Adds another sum.
+    fn add(&mut self, other: &Self) {
+        self.half_reshared += other.half_reshared;
+        self.half_recommended += other.half_recommended;
+        self.extreme_reshared += other.extreme_reshared;
+        self.extreme_recommended += other.extreme_recommended;
+        self.middle_reshared += other.middle_reshared;
+        self.middle_recommended += other.middle_recommended;
+        self.bot += other.bot;
+        self.bot_reshared += other.bot_reshared;
+        self.bot_recommended += other.bot_recommended;
     }
 }
 
@@ -772,7 +823,7 @@ pub(crate) fn notifications_off_sds(world: &World, ctx: &DayCtx) -> [f32; 3] {
 }
 
 /// Number of a feed experiment's measures.
-pub(crate) const FEED_MEASURES: usize = 26;
+pub(crate) const FEED_MEASURES: usize = 35;
 
 /// A feed experiment's measures on the run's last day, over the
 /// experiment's days, for everyone assigned to the treated group, leavers
@@ -801,7 +852,13 @@ pub(crate) const FEED_MEASURES: usize = 26;
 ///   fifth (40% to 60%) and of all posts, then the most partisan tenth's
 ///   impressions over the middle fifth's;
 /// - the same five without the impressions of posts removed or demoted by
-///   the end of their life (or by the run's end, for posts still live).
+///   the end of their life (or by the run's end, for posts still live);
+/// - where the items came from (lab #51), per treated viewer and day, pooled
+///   likewise: of the more partisan half's, the most partisan tenth's and
+///   the middle fifth's impressions, those a followed account's reshare
+///   brought and the recommended ones, then the impressions of bot posts
+///   and of them the reshared and the recommended ones. The direct
+///   in-network items are the rest.
 ///
 /// In that order. The paired comparison of a real run and its placebo is
 /// the experiment's effect on the same people. Each NaN on every other day,
@@ -815,6 +872,7 @@ pub(crate) fn feed_measures(world: &World, ctx: &DayCtx) -> [f32; FEED_MEASURES]
     let mut total = Exposure::default();
     let (mut dwell, mut actions) = (Vec::new(), Vec::new());
     let mut reach = Reach::default();
+    let mut sources = Sources::default();
     for (i, _) in e.assigned() {
         let x = e.exposure.get(i).copied().unwrap_or_default();
         dwell.push(x.dwell / days);
@@ -832,6 +890,7 @@ pub(crate) fn feed_measures(world: &World, ctx: &DayCtx) -> [f32; FEED_MEASURES]
         reach.extreme += u64::from(x.extreme);
         reach.middle += u64::from(x.middle);
         reach.all += u64::from(x.impressions);
+        sources.add(&x.sources);
     }
     // Posts still live: those removed or demoted so far count as such.
     let mut excluded = e.removed_or_demoted;
@@ -943,6 +1002,15 @@ pub(crate) fn feed_measures(world: &World, ctx: &DayCtx) -> [f32; FEED_MEASURES]
         middle_kept,
         all_kept,
         ratio_kept,
+        per_viewer_day(sources.half_reshared),
+        per_viewer_day(sources.half_recommended),
+        per_viewer_day(sources.extreme_reshared),
+        per_viewer_day(sources.extreme_recommended),
+        per_viewer_day(sources.middle_reshared),
+        per_viewer_day(sources.middle_recommended),
+        per_viewer_day(sources.bot),
+        per_viewer_day(sources.bot_reshared),
+        per_viewer_day(sources.bot_recommended),
     ]
 }
 
@@ -1572,6 +1640,15 @@ mod tests {
         MetricId::FeedExperimentMiddleImpressionsKept,
         MetricId::FeedExperimentImpressionsKept,
         MetricId::FeedExperimentExtremeMiddleRatioKept,
+        MetricId::FeedExperimentPartisanHalfReshared,
+        MetricId::FeedExperimentPartisanHalfRecommended,
+        MetricId::FeedExperimentExtremeReshared,
+        MetricId::FeedExperimentExtremeRecommended,
+        MetricId::FeedExperimentMiddleReshared,
+        MetricId::FeedExperimentMiddleRecommended,
+        MetricId::FeedExperimentBotImpressions,
+        MetricId::FeedExperimentBotReshared,
+        MetricId::FeedExperimentBotRecommended,
     ];
 
     #[test]
@@ -1859,8 +1936,10 @@ mod tests {
             // At 400 people, with the exposure contagion of lab #38, the
             // placebo's treated saw no demoted post in these ten days, and
             // with the milder Outrage posts of lab #40 neither at 1,000
-            // after 30 days nor at 2,000, so the run lasts 90 days.
-            config.run.population_size = 1000;
+            // after 30 days nor at 2,000, so the run lasts 90 days; with
+            // lab #50's still milder ones not at 1,000 after 90 or 120 days,
+            // so it has 2,000 people.
+            config.run.population_size = 2000;
             config.run.days = 90;
             let mut sim = Simulation::new(config).expect("valid");
             sim.run_to_end();
@@ -1961,6 +2040,17 @@ mod tests {
                     partisan_half: 20,
                     extreme: 6,
                     middle: 8,
+                    sources: Sources {
+                        half_reshared: 4,
+                        half_recommended: 6,
+                        extreme_reshared: 1,
+                        extreme_recommended: 2,
+                        middle_reshared: 2,
+                        middle_recommended: 3,
+                        bot: 5,
+                        bot_reshared: 1,
+                        bot_recommended: 3,
+                    },
                     posts: 2,
                     post_toxicity: 0.6,
                     shares: 4,
@@ -2009,6 +2099,10 @@ mod tests {
         ];
         expected.extend(reach);
         expected.extend(reach);
+        // Where the items came from, per treated viewer and day likewise:
+        // of the half 4 reshared and 6 recommended, of the tenth 1 and 2, of
+        // the middle fifth 2 and 3; 5 bot posts, 1 reshared, 3 recommended.
+        expected.extend([4.0, 6.0, 1.0, 2.0, 2.0, 3.0, 5.0, 1.0, 3.0].map(|n| n / 10.0 * active));
         assert_eq!(expected.len(), FEED_MEASURES);
         for (k, (got, want)) in m.iter().zip(expected).enumerate() {
             if want.is_nan() {
@@ -2121,6 +2215,103 @@ mod tests {
         // stays.
         for (k, want) in [5.5, 2.7, 1.8, 9.35, 1.5].into_iter().enumerate() {
             assert!((got(5 + k) - want).abs() < 1e-5, "kept {k}: {}", got(5 + k));
+        }
+    }
+
+    /// Where the treated's items came from (lab #51), in a run with a
+    /// chronological-feed experiment and its placebo: every person's daily
+    /// reshared and recommended items are parts of the band's or the bots'
+    /// impressions, so the direct in-network rest is never negative, in the
+    /// counts and in the measures; the treated of the real run get no
+    /// recommended items, those of the placebo do.
+    #[test]
+    fn the_sources_split_the_treated_impressions_without_a_negative_rest() {
+        for placebo in [false, true] {
+            let mut sim = Simulation::new(feed_config(CHRONO, 0.5, placebo)).expect("valid");
+            while sim.step().is_some() {
+                let world = sim.world();
+                for (i, person) in world.people.iter().enumerate() {
+                    let t = &person.state.today;
+                    for (all, reshared, recommended) in [
+                        (
+                            t.partisan_half_items,
+                            t.partisan_half_reshared,
+                            t.partisan_half_recommended,
+                        ),
+                        (t.extreme_items, t.extreme_reshared, t.extreme_recommended),
+                        (t.middle_items, t.middle_reshared, t.middle_recommended),
+                        (t.bot_items, t.bot_reshared, t.bot_recommended),
+                    ] {
+                        assert!(reshared + recommended <= all, "person {i}");
+                    }
+                    assert!(t.partisan_half_items + t.bot_items <= t.items);
+                    if world.truth.feed_treatment(i).is_some() {
+                        let recommended = t.partisan_half_recommended
+                            + t.extreme_recommended
+                            + t.middle_recommended
+                            + t.bot_recommended;
+                        assert_eq!(recommended, 0, "a recommendation for {i}");
+                    }
+                }
+            }
+            let e = sim.world().truth.experiment.as_ref().expect("ran");
+            let mut sum = Sources::default();
+            let (mut half, mut extreme, mut middle) = (0, 0, 0);
+            for (i, _) in e.assigned() {
+                let x = e.exposure[i];
+                sum.add(&x.sources);
+                half += u64::from(x.partisan_half);
+                extreme += u64::from(x.extreme);
+                middle += u64::from(x.middle);
+            }
+            for (all, reshared, recommended) in [
+                (half, sum.half_reshared, sum.half_recommended),
+                (extreme, sum.extreme_reshared, sum.extreme_recommended),
+                (middle, sum.middle_reshared, sum.middle_recommended),
+                (sum.bot, sum.bot_reshared, sum.bot_recommended),
+            ] {
+                assert!(reshared + recommended <= all, "placebo {placebo}");
+            }
+            let last = sim.history().last().expect("days");
+            let get = |id: MetricId| last.get(id);
+            for (all, reshared, recommended) in [
+                (
+                    MetricId::FeedExperimentPartisanHalfImpressions,
+                    MetricId::FeedExperimentPartisanHalfReshared,
+                    MetricId::FeedExperimentPartisanHalfRecommended,
+                ),
+                (
+                    MetricId::FeedExperimentExtremeImpressions,
+                    MetricId::FeedExperimentExtremeReshared,
+                    MetricId::FeedExperimentExtremeRecommended,
+                ),
+                (
+                    MetricId::FeedExperimentMiddleImpressions,
+                    MetricId::FeedExperimentMiddleReshared,
+                    MetricId::FeedExperimentMiddleRecommended,
+                ),
+                (
+                    MetricId::FeedExperimentBotImpressions,
+                    MetricId::FeedExperimentBotReshared,
+                    MetricId::FeedExperimentBotRecommended,
+                ),
+            ] {
+                let (all, reshared, recommended) = (get(all), get(reshared), get(recommended));
+                assert!(reshared >= 0.0 && recommended >= 0.0);
+                assert!(reshared <= all && recommended <= all);
+                let direct = all - reshared - recommended;
+                assert!(direct >= -1e-5, "placebo {placebo}: direct {direct}");
+                if placebo {
+                    assert!(recommended > 0.0, "{all} {reshared} {recommended}");
+                } else {
+                    assert_eq!(recommended, 0.0);
+                }
+            }
+            assert!(get(MetricId::FeedExperimentPartisanHalfReshared) > 0.0);
+            assert!(
+                sum.half_reshared > 0 && sum.bot > 0,
+                "placebo {placebo}: {sum:?}"
+            );
         }
     }
 

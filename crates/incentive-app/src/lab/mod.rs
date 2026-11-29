@@ -188,7 +188,7 @@ pub const SUGGESTIONS: [Suggestion; 3] = [
         title: "Stop rewarding angry replies, trust good reporters",
         body: "Set the reply weight to 0, give the platform ten times the human reviewers, and weigh each \
             report by how often its reporter's earlier reports were upheld. Over a year the harm index falls \
-            by about half and the engagement index even rises, by about an eighth, because fewer people \
+            by about half and the engagement index even rises, by about a tenth, because fewer people \
             leave; try it again with churn, harassment exits and the reputation effect switched off, and it costs \
             engagement instead. A strong see-less penalty would backfire here: bot farms mark the other side's \
             popular posts. The harm cut survived every plausible world tried.",
@@ -216,7 +216,7 @@ pub const SUGGESTIONS: [Suggestion; 3] = [
         title: "Make the classifier stricter",
         body: "Lower the classifier threshold to 0.3. Toxic impressions fall by more than nine tenths over \
             a year, and authors' evasion barely dents that. But wrongful removals rise from about 5 to \
-            about 58 a day, and the harm index, which counts them, falls by only about three tenths. This trade-off \
+            about 61 a day, and the harm index, which counts them, falls by only about a quarter. This trade-off \
             survived every plausible world tried.",
         apply: |d| d.classifier_threshold = 0.3,
     },

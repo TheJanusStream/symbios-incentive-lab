@@ -267,6 +267,16 @@ metrics! {
     ExposedHostilePostCount, "exposed_hostile_post_count", "Hostile posts after a feed with hostile items", Count, Content, Truth, "Of those, the Outrage and Attack posts; a count for pooled diagnostics.";
     UnexposedPostCount, "unexposed_post_count", "Posts after a feed without hostile items", Count, Content, Truth, "Human posts today whose authors' previous-day feed held items but no Outrage or Attack post; a count for pooled diagnostics.";
     UnexposedHostilePostCount, "unexposed_hostile_post_count", "Hostile posts after a feed without hostile items", Count, Content, Truth, "Of those, the Outrage and Attack posts; a count for pooled diagnostics.";
+    FeedExperimentPartisanHalfReshared, "feed_experiment_partisan_half_reshared", "Feed experiment: partisan half's impressions, reshared", Decimal, Participants, Truth, "Impressions per treated viewer and day of posts by authors in the more partisan half by the partisanship trait that a followed account's reshare brought, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
+    FeedExperimentPartisanHalfRecommended, "feed_experiment_partisan_half_recommended", "Feed experiment: partisan half's impressions, recommended", Decimal, Participants, Truth, "Impressions per treated viewer and day of posts by authors in the more partisan half by the partisanship trait that the platform recommended from outside the viewer's network, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
+    FeedExperimentExtremeReshared, "feed_experiment_extreme_reshared", "Feed experiment: most partisan tenth's impressions, reshared", Decimal, Participants, Truth, "Impressions per treated viewer and day of posts by the most partisan tenth of authors that a followed account's reshare brought, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
+    FeedExperimentExtremeRecommended, "feed_experiment_extreme_recommended", "Feed experiment: most partisan tenth's impressions, recommended", Decimal, Participants, Truth, "Impressions per treated viewer and day of posts by the most partisan tenth of authors that the platform recommended from outside the viewer's network, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
+    FeedExperimentMiddleReshared, "feed_experiment_middle_reshared", "Feed experiment: middle fifth's impressions, reshared", Decimal, Participants, Truth, "Impressions per treated viewer and day of posts by the middle fifth of authors by partisanship (40% to 60%) that a followed account's reshare brought, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
+    FeedExperimentMiddleRecommended, "feed_experiment_middle_recommended", "Feed experiment: middle fifth's impressions, recommended", Decimal, Participants, Truth, "Impressions per treated viewer and day of posts by the middle fifth of authors by partisanship (40% to 60%) that the platform recommended from outside the viewer's network, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
+    FeedExperimentBotImpressions, "feed_experiment_bot_impressions", "Feed experiment: bot posts' impressions", Decimal, Participants, Truth, "Impressions per treated viewer and day of bot posts, pooled over a feed experiment's treated group and days (lab #51). Only on the last day of a run that sets one up.";
+    FeedExperimentBotReshared, "feed_experiment_bot_reshared", "Feed experiment: bot posts' impressions, reshared", Decimal, Participants, Truth, "Impressions per treated viewer and day of bot posts that a followed account's reshare brought, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
+    FeedExperimentBotRecommended, "feed_experiment_bot_recommended", "Feed experiment: bot posts' impressions, recommended", Decimal, Participants, Truth, "Impressions per treated viewer and day of bot posts that the platform recommended from outside the viewer's network, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
+    HostileIntensity, "hostile_intensity", "Learned intensity of hostile posts", Score, Content, Truth, "Mean learned intensity (7.5), the author's intensity that pushes a hostile post's toxicity and outrage (4.2), over today's human Outrage and Attack posts; a diagnostic (lab #54).";
 }
 
 /// Number of metrics.
@@ -375,6 +385,15 @@ impl MetricId {
                 | MetricId::FeedExperimentMiddleImpressionsKept
                 | MetricId::FeedExperimentImpressionsKept
                 | MetricId::FeedExperimentExtremeMiddleRatioKept
+                | MetricId::FeedExperimentPartisanHalfReshared
+                | MetricId::FeedExperimentPartisanHalfRecommended
+                | MetricId::FeedExperimentExtremeReshared
+                | MetricId::FeedExperimentExtremeRecommended
+                | MetricId::FeedExperimentMiddleReshared
+                | MetricId::FeedExperimentMiddleRecommended
+                | MetricId::FeedExperimentBotImpressions
+                | MetricId::FeedExperimentBotReshared
+                | MetricId::FeedExperimentBotRecommended
         )
     }
 
@@ -454,6 +473,7 @@ impl MetricId {
                 | MetricId::ExposedHostilePostCount
                 | MetricId::UnexposedPostCount
                 | MetricId::UnexposedHostilePostCount
+                | MetricId::HostileIntensity
         )
     }
 

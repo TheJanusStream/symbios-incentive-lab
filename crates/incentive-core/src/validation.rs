@@ -105,13 +105,13 @@ const OPEN: f32 = 1.0e9;
 /// V1's penalty on posts by the viewer's own group (`fewer_same_group`),
 /// calibrated so that the treated's same-group impression share falls by a
 /// third against the placebo.
-pub const V1_PENALTY: f32 = 0.26;
+pub const V1_PENALTY: f32 = 0.27;
 /// V1's target dose: the relative change of the treated's same-group share
 /// of impressions, real against placebo (field: 53.7% to 36.2%).
 pub const V1_DOSE_TARGET: f32 = -0.33;
 /// V1's dose achieved at [`V1_PENALTY`] in the calibration (default world,
-/// integrity preset, full size, seeds 1 to 8): -0.327, with a 95% interval
-/// of -0.395 to -0.259, at the fixed point after lab #40 (docs/model.md,
+/// integrity preset, full size, seeds 1 to 8): -0.3254, with a 95% interval
+/// of -0.3984 to -0.2521, at the constants after lab #50 (docs/model.md,
 /// section 13.2). The search of lab #31, coarse to fine: penalties of 0.5,
 /// 1, 2 and 4 gave -0.580, -0.858, -0.971 and -0.980; penalties of 0.1, 0.2
 /// and 0.3 gave -0.111, -0.240 and -0.360; penalties of 0.25, 0.27 and 0.28
@@ -119,8 +119,11 @@ pub const V1_DOSE_TARGET: f32 = -0.33;
 /// same grid of 0.01 again. After its toxicity change, before the fixed
 /// point, penalties of 0.27, 0.28 and 0.29 gave -0.306, -0.322 and -0.330;
 /// at the fixed point the penalties from 0.25 to 0.3 gave -0.316, -0.327,
-/// then -0.339, -0.355, -0.363 and -0.378, and 0.26 lies nearest the target.
-pub const V1_DOSE_ACHIEVED: f32 = -0.327;
+/// then -0.339, -0.355, -0.363 and -0.378, and 0.26 lay nearest the target.
+/// Lab #50 searched it again at its final constants: the penalties
+/// of 0.25, 0.26, 0.27 and 0.28 gave -0.295, -0.315, -0.325 and -0.338,
+/// so the penalty is 0.27.
+pub const V1_DOSE_ACHIEVED: f32 = -0.3254;
 /// V3's classifier score threshold (`hide_flagged`), calibrated so that about
 /// 7% of the treated's impressions would be hidden.
 pub const V3_THRESHOLD: f32 = 0.56;
@@ -129,8 +132,8 @@ pub const V3_THRESHOLD: f32 = 0.56;
 /// hidden).
 pub const V3_DOSE_TARGET: f32 = 0.07;
 /// V3's dose achieved at [`V3_THRESHOLD`] in the calibration (as V1's): a
-/// share of 0.0727, with a 95% interval of 0.0652 to 0.0801, at the fixed
-/// point after lab #40. The search of lab #31, coarse to fine: a threshold
+/// share of 0.0689, with a 95% interval of 0.0602 to 0.0776, at the
+/// constants after lab #50. The search of lab #31, coarse to fine: a threshold
 /// of 0.5 gave 0.193, and 0.6, 0.7 and 0.8 gave 0 (the integrity preset
 /// demotes posts scored above its classifier threshold of 0.6, and no
 /// demoted post reached the treated's feeds, so the threshold hides posts
@@ -138,8 +141,9 @@ pub const V3_DOSE_TARGET: f32 = 0.07;
 /// gave 0.153, 0.115, 0.073 and 0.034. Lab #40 searched the grid of 0.02
 /// again: after its toxicity change thresholds of 0.54, 0.56 and 0.58 gave
 /// shares of 0.115, 0.073 and 0.035, and at the fixed point 0.114, 0.073
-/// and 0.035, so the threshold stays.
-pub const V3_DOSE_ACHIEVED: f32 = 0.0727;
+/// and 0.035, so the threshold stayed; at lab #50's final constants the
+/// shares were 0.106, 0.069 and 0.033, so it stays again.
+pub const V3_DOSE_ACHIEVED: f32 = 0.0689;
 
 /// One out-of-sample check: its judged fact, its engagement-ranking twin,
 /// its source and design, its dose and its raw changes.
@@ -1376,7 +1380,7 @@ mod tests {
 
     #[test]
     fn the_doses_are_the_calibrated_values() {
-        assert_eq!((V1_PENALTY, V3_THRESHOLD), (0.26, 0.56));
+        assert_eq!((V1_PENALTY, V3_THRESHOLD), (0.27, 0.56));
         assert!((V1_DOSE_ACHIEVED - V1_DOSE_TARGET).abs() < 0.005);
         assert!((V3_DOSE_ACHIEVED - V3_DOSE_TARGET).abs() < 0.005);
         let dose = |id: &str| {

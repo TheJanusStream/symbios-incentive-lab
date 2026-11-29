@@ -371,6 +371,11 @@ pub(crate) struct DayTally {
     /// The exposure diagnostics of today's style choices (docs/model.md,
     /// 7.5).
     pub contagion: ContagionTally,
+    /// Summed learned intensity (docs/model.md, 7.5) of the authors of
+    /// today's human Outrage and Attack posts, and those posts
+    /// (`hostile_intensity`; lab #54).
+    pub hostile_intensity: f64,
+    pub hostile_intensity_posts: u32,
     pub top_toxic_share: f32,
     pub top_truthful_share: f32,
 }

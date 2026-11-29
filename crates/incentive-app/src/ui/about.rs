@@ -22,8 +22,8 @@ pub const FACTS: [(&str, &str); 7] = [
     (
         "Social reward teaches outrage. Under engagement ranking the share of outrage posts rises \
          over time. Here authors also pick up the tone of what they read, and that drives most \
-         of the rise: when authors do not learn from likes, the share still rises by a little \
-         under half as much, and without that contagion it rises by only about two fifths as \
+         of the rise: when authors do not learn from likes, the share still rises by about a \
+         third as much, and without that contagion it rises by only a little over a third as \
          much, mostly learned from likes. How much of the rise comes from likes varies widely \
          from world to world.",
         "Brady et al. (2021), Science Advances",
@@ -75,11 +75,12 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
         "Should the feed listen when people ask to see less?",
         "Ranking down authors whom many people ask to see less of sounds like letting users steer. \
          Here bot farms file those marks too, against the other side's popular posts. A strong \
-         see-less penalty does cut toxic posts to about a third, but it drives people away and \
-         harassment, misinformation and polarisation grow by more, so harm still rises instead \
-         of falling. Switch the farms' brigading off (world assumptions) and the same penalty \
-         lowers harm. A preference anyone can file is a target. In other plausible worlds tried \
-         it held about two times in three, more often where bots are many.",
+         see-less penalty does cut the toxic posts people see to about a fifth, since every post \
+         of a marked author sinks, but it drives people away and harassment, misinformation and \
+         polarisation grow by more, so harm still rises instead of falling. Switch the farms' \
+         brigading off (world assumptions) and the same penalty lowers harm. A preference anyone \
+         can file is a target. In other plausible worlds tried it held about two times in three, \
+         more often where bots are many.",
     ),
     (
         "What does a calmer feed cost?",
@@ -114,8 +115,8 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
         "Does stricter moderation work?",
         "Against toxicity, yes: at a threshold of 0.3 toxic impressions fall by more than nine \
          tenths, and authors' evasion barely dents that. But the classifier also removes about \
-         thirteen times as many innocent posts, about fifty-eight a day, and the harm index \
-         counts those: it falls by only about three tenths. This trade-off survived every plausible \
+         thirteen times as many innocent posts, about sixty a day, and the harm index \
+         counts those: it falls by only about a quarter. This trade-off survived every plausible \
          world tried.",
     ),
     (
@@ -123,7 +124,7 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
         "Bot farms file about three tenths of all reports and see-less marks under the engagement \
          ranking, and most of them under quality and bridging. Weighing each report by how often \
          its reporter's earlier reports were upheld does not stop the filing but takes away much \
-         of its effect: under quality and bridging, harassment falls by about two thirds. It survived \
+         of its effect: under quality and bridging, harassment falls by nearly three quarters. It survived \
          nearly every plausible world tried, as long as bot farms file reports.",
     ),
     (

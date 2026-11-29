@@ -1,6 +1,6 @@
 //! Ready-made platform designs (docs/model.md, 14.1).
 
-use crate::config::{Config, DesignLevers, ModerationAction, PayoutScheme, Sanctions};
+use crate::config::{Config, DesignLevers, ModerationAction, PayoutScheme};
 use crate::error::ConfigError;
 
 /// A named platform design.
@@ -78,40 +78,37 @@ pub(crate) fn integrity_ranking(d: &mut DesignLevers) {
 }
 
 /// The most engaging design any search has found (docs/model.md, 13.7 and
-/// 14.1): v0.3's front design 61, every lever as found, those without
-/// effect in it included (the classifier removes, so the demotion penalty
-/// never applies, and without community notes the notes penalty does not
-/// either). It is the design with the highest full-size engagement among
-/// the 64 front designs of the current Pareto atlas and this preset as v0.3
-/// left it, run at today's defaults. The latest searches did not reach it:
-/// their most engaging front design at full size, 63, has less engagement
-/// (by 0.009, with a 95% interval of -0.014 to -0.004).
+/// 14.1): front design 64 of the current Pareto atlas, every lever as
+/// found, those without effect in it included (the classifier removes, so
+/// the demotion penalty never applies, and without community notes the
+/// notes penalty does not either). It is the design with the highest
+/// full-size engagement among the 64 front designs of that atlas and the
+/// previous preset (v0.3's front design 61), run at today's defaults. Its
+/// lead is within seed noise: v0.3's design has 0.003 less engagement (with
+/// a 95% interval of -0.009 to +0.002), and so does front design 55
+/// (-0.008 to +0.001), both with far less harm.
 /// `incentive explore` leaves it out of its initial designs, so the atlas
 /// stays reproducible.
 fn max_engagement(d: &mut DesignLevers) {
     d.w_like = 3.0;
-    d.w_reply = 1.0;
-    d.w_share = 0.2;
-    d.w_dwell = 2.7;
-    d.w_bridging = 0.1;
-    d.w_see_less = 1.6;
-    d.w_recency = 0.1;
+    d.w_reply = 0.2;
+    d.w_share = 1.8;
+    d.w_dwell = 3.0;
+    d.w_see_less = 1.8;
+    d.w_recency = 0.0;
     d.w_in_network = 0.0;
-    d.recommended_share = 0.2;
-    d.diversity = 0.15;
-    d.demote_penalty = 2.1;
-    d.noted_penalty = 2.4;
-    d.classifier_threshold = 0.75;
-    d.review_capacity = 9.0;
-    d.report_trust = 0.7;
-    d.sanctions = Sanctions::None;
-    d.payout_share = 0.15;
-    d.payout_scheme = PayoutScheme::PerView;
-    d.payout_threshold_followers = 42;
-    d.block_effectiveness = 0.0;
+    d.demote_penalty = 1.6;
+    d.noted_penalty = 2.1;
+    d.share_friction = 0.65;
+    d.classifier_threshold = 0.95;
+    d.review_capacity = 7.7;
+    d.report_trust = 1.0;
+    d.payout_share = 0.45;
+    d.payout_threshold_followers = 70;
+    d.block_effectiveness = 0.6;
+    d.time_limit_share = 0.25;
     d.notification_intensity = 1.0;
-    d.account_cost = 0.05;
-    d.ads_share = 0.5;
+    d.ads_share = 0.65;
     d.survey_after_session = 0.9;
 }
 
@@ -122,7 +119,7 @@ const PRESETS: [Preset; 8] = [
         description: "The feed shows whatever it predicts people will like, reply to, share and linger on, \
             mixing in trending posts from strangers. An automated filter removes the worst toxicity and human \
             moderators handle some reports. It is the default design and the yardstick every other design is \
-            compared with, but it does not maximise engagement: the searches found a design with about 70% more \
+            compared with, but it does not maximise engagement: the searches found a design with about two thirds more \
             (the most engaging design found).",
         apply: |_| {},
     },
@@ -197,18 +194,18 @@ const PRESETS: [Preset; 8] = [
     Preset {
         id: "max-engagement",
         name: "Most engaging design found",
-        description: "The design with the highest engagement that the lab's design-space searches have found, in the \
-            searches of version 0.3; the latest searches did not reach it. It weighs likes and time spent far \
-            above the engagement ranking, replies a little below and shares far below, shows half as many posts \
-            from strangers, pushes notifications at full strength, and keeps a toxicity filter a little laxer \
-            than the engagement ranking's: nine times the human moderators act on reports, weighted by each \
-            reporter's record, but strikes carry no sanctions and blocking does not work. It pays 15% of revenue \
-            to creators per view and shows half the ad load. It comes from a search, not from any real platform, \
-            so it shows what maximising engagement looks like in this model: about two thirds more engagement \
-            than the engagement ranking, with slightly less harm, a little less toxicity and higher wellbeing for \
-            its users. It also wastes less of people's time and keeps more of them on the platform. Designs the \
-            searches found give up some of its engagement for far less harm: one has about 85% of its engagement \
-            and less than half its harm, another nearly three quarters of it and under a third of its harm.",
+        description: "The design with the highest engagement that the lab's design-space searches have found, \
+            though only by a hair: the earlier record holder and another design found have as much within the \
+            noise between runs, with far less harm. It weighs likes and time spent far above the engagement \
+            ranking, all but ignores replies, keeps shares about as they are, slows sharing down and pushes \
+            notifications at full strength. Its toxicity filter almost never acts; nearly eight times the human \
+            moderators act on reports, weighted by each reporter's record. It pays 45% of revenue to creators by \
+            engagement and shows two thirds of the ad load. It comes from a search, not from any real platform, \
+            so it shows what maximising engagement can look like in this model: about two thirds more \
+            engagement than the engagement ranking, but more harm, more polarisation and harassment, and lower \
+            wellbeing for its users, and it earns less after paying creators. Designs the searches found give \
+            up some of its engagement for far less harm: one has about 84% of its engagement and a fifth of its \
+            harm, and earns more than twice as much.",
         apply: max_engagement,
     },
 ];

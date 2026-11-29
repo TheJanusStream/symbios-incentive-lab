@@ -255,7 +255,7 @@ pub enum Command {
     /// assumption without a documented range gets default/3 to 3 x default;
     /// the population settings get default/2 to 2 x default; judgement
     /// gives leave_threshold -0.1 to 0.1 and outgroup_like_cut 0 to 1
-    /// (lab #35) and exposure_contagion 0 to 0.56 (lab #38); all clamped to
+    /// (lab #35) and exposure_contagion 0 to 0.58 (lab #38); all clamped to
     /// the catalogue. The plausible ranges (lab #35, section 11's Plausible
     /// column) give a positive scale default/1.5 to 1.5 x default, a share or
     /// weight in [0, 1] default +- 0.15 (clamped), leave_threshold -0.05 to

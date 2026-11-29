@@ -217,6 +217,15 @@ const FEED_EXPERIMENT_METRICS: [M; experiment::FEED_MEASURES] = [
     M::FeedExperimentMiddleImpressionsKept,
     M::FeedExperimentImpressionsKept,
     M::FeedExperimentExtremeMiddleRatioKept,
+    M::FeedExperimentPartisanHalfReshared,
+    M::FeedExperimentPartisanHalfRecommended,
+    M::FeedExperimentExtremeReshared,
+    M::FeedExperimentExtremeRecommended,
+    M::FeedExperimentMiddleReshared,
+    M::FeedExperimentMiddleRecommended,
+    M::FeedExperimentBotImpressions,
+    M::FeedExperimentBotReshared,
+    M::FeedExperimentBotRecommended,
 ];
 
 /// A ratio that does not exist when its denominator is 0: NaN, which
@@ -235,7 +244,8 @@ fn ratio_or_nan(num: f64, den: f64) -> f32 {
 /// shares made before a note, the share rate of Outrage against the
 /// non-hostile styles, the truth of what people shared, the day's counts
 /// behind the ratios (for ratios pooled over a window), and the like
-/// probability's terms by viewer group. Measurement only.
+/// probability's terms by viewer group, and the learned intensity of the
+/// day's hostile human posts. Measurement only.
 fn diagnostics(world: &World, m: &mut DailyMetrics) {
     let t = &world.tally;
     let reach = |impressions: u64, posts: u32| ratio_or_nan(impressions as f64, f64::from(posts));
@@ -369,6 +379,10 @@ fn diagnostics(world: &World, m: &mut DailyMetrics) {
         sum(t.contagion.chance_unexposed),
     );
     m.set(M::ContagionRatioSum, sum(t.contagion.ratio_sum));
+    m.set(
+        M::HostileIntensity,
+        ratio_or_nan(t.hostile_intensity, f64::from(t.hostile_intensity_posts)),
+    );
     like_terms(world, m);
     m.set(
         M::SharedTruth,

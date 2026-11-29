@@ -128,11 +128,11 @@ A = engagement-maximiser, B = quality-bridging: 8 paired seeds, N = 2000, 365 da
 
 metric                     view        A       B    B - A  95% low  95% high
 -------------------  ----------  -------  ------  -------  -------  --------  -
-Engagement index          index   0.1521  0.1267  -0.0254  -0.0286   -0.0222  *
-Harm index                index  0.3534~  0.0614  -0.2920  -0.3227   -0.2613  *
-Benefit index             index   0.4047  0.4360   0.0313   0.0209    0.0417  *
-Toxic impressions         truth   0.2089  0.0039  -0.2050  -0.2446   -0.1653  *
-Survey satisfaction  observable   0.5438  0.5369  -0.0069  -0.0124   -0.0014  *
+Engagement index          index   0.1818  0.1340  -0.0479  -0.0523   -0.0435  *
+Harm index                index  0.3151~  0.0535  -0.2616  -0.3026   -0.2207  *
+Benefit index             index   0.3910  0.4385   0.0475   0.0368    0.0582  *
+Toxic impressions         truth   0.1072  0.0005  -0.1067  -0.1296   -0.0839  *
+Survey satisfaction  observable   0.5560  0.5437  -0.0123  -0.0185   -0.0061  *
 ```
 
 A trailing `~` marks a metric that is still moving inside its summary window: its least-squares change across the
@@ -161,9 +161,9 @@ $ target/release/incentive scenario engagement-trap --set design.w_reply=0 --set
     --seeds 1..4 --population 600 --days 120
 goal                                                             you  baseline  threshold   margin  95% low  95% high
 ------------------------------------------------------------  ------  --------  ---------  -------  -------  --------  ---------
-Keep at least 85% of the baseline's engagement index          0.1599    0.1643     0.1396  +0.0203  +0.0078   +0.0328       PASS
-At most half the baseline's toxic impression share            0.1303    0.1913     0.0956  -0.0347  -0.0979   +0.0285  UNDECIDED
-At most twice the baseline's wrongful removals and demotions   1.111     1.215      2.431  +1.3194  +1.1137   +1.5252       PASS
+Keep at least 85% of the baseline's engagement index          0.1709    0.1781     0.1514  +0.0195  +0.0096   +0.0295       PASS
+At most half the baseline's toxic impression share            0.0369   0.0733~     0.0367  -0.0003  -0.0238   +0.0232  UNDECIDED
+At most twice the baseline's wrongful removals and demotions   0.993     1.097      2.194  +1.2014  +0.9898   +1.4130       PASS
 
 Scenario not passed: 0 goal(s) failed, 1 undecided (more seeds may decide them).
 ```
@@ -220,8 +220,8 @@ toxic share and wrongful sanctions, then for engagement, harm and benefit each l
 interactions and each lever's Shapley share of the difference, all in the direction from A to B with 95% intervals:
 
 ```text
-target/release/incentive factorial --a engagement-maximiser --b front-37.json --days 365 --population 2000 \
-    --levers notification_intensity,w_bridging,w_dwell,review_capacity,payout_share,ads_share
+target/release/incentive factorial --a engagement-maximiser --b front-34.json --days 365 --population 2000 \
+    --levers notification_intensity,w_bridging,review_capacity,recommended_share,w_reply,w_like
 ```
 
 A main effect is the mean change when one lever goes from A's value to B's, over every setting of the others; an
@@ -236,7 +236,7 @@ by its generation number or `last`. The file keeps the search's base configurati
 `--days 365 --population 2000` to `compare` or `factorial` to run it at full size:
 
 ```text
-target/release/incentive config --from-atlas crates/incentive-app/assets/atlas/pareto.json --design 37 > front-37.json
+target/release/incentive config --from-atlas crates/incentive-app/assets/atlas/pareto.json --design 34 > front-34.json
 ```
 
 ### Robustness across worlds
@@ -273,12 +273,12 @@ Which world assumptions vary, and how:
   section 11 of [docs/model.md](docs/model.md):
   - `--ranges revised` (the default), the ranges to explore: section 11's documented ranges, revised by the rule of
     lab #31: a range written for a text default that calibration changed (13.1) is scaled by the same factor as the
-    default (`classifier_retraining`, `intensity_rate`, `habit_gain`, `polarisation_rate`, `contact_rate`); an
-    assumption without a documented range gets default/3 to 3 x default (`ad_rate`, `ad_annoyance`,
-    `subscription_hurdle`, `living_income`); the troll share and the bot share get default/2 to 2 x default. Three
-    ranges are set by judgement: `leave_threshold` -0.1 to 0.1 (its default 0 stays in local mode) and
-    `outgroup_like_cut` 0 to 1 (lab #35), and `exposure_contagion` 0 to 0.56, from off to twice its default
-    (lab #38). `bot_strategy` is drawn uniformly.
+    default (`classifier_retraining`, `intensity_rate`, `habit_gain`, `polarisation_rate`, `contact_rate`, and the
+    tier's price and uptake scale, written for hub #23's defaults); an assumption without a documented range gets
+    default/3 to 3 x default (`ad_rate`, `ad_annoyance`, `subscription_hurdle`, `living_income`); the troll share and
+    the bot share get default/2 to 2 x default. Three ranges are set by judgement: `leave_threshold` -0.1 to 0.1 (its
+    default 0 stays in local mode) and `outgroup_like_cut` 0 to 1 (lab #35), and `exposure_contagion` 0 to 0.58, from
+    off to twice its default (lab #38). `bot_strategy` is drawn uniformly.
   - `--ranges plausible`, lab #35's plausible ranges around the code's defaults: default/1.5 to 1.5 x default for a
     positive scale (strengths, costs, rates, chances per day or per event, prices, noise, and `stop_bias` by its
     magnitude); default +- 0.15, clamped, for a share or weight in [0, 1] (`social_proof`, `evasion_cost`,
@@ -350,8 +350,8 @@ target/release/incentive explore goodhart --proxy survey_satisfaction   # one ob
 
 `--generations`, `--batch` and `--mutation-rate` tune a search; `map` also takes `--grid` (cells per axis,
 default 16) and `--initial` (designs before the first generation, the presets first). `map` and `pareto` start from
-every preset except `max-engagement`, which comes from v0.3's Pareto search. The findings are in section 13.7 of
-[docs/model.md](docs/model.md).
+every preset except `max-engagement`, which comes from an earlier Pareto search (the current atlas's front design 64).
+The findings are in section 13.7 of [docs/model.md](docs/model.md).
 
 A search selects designs on few seeds, so its winners are partly lucky draws. After the search every design that ends
 up in the file (the map's elites, the front, every Goodhart generation's best) is re-evaluated at the same size on
@@ -360,9 +360,9 @@ search's, as `confirmed` for each design and `confirm_seeds` in its settings (fi
 printed tables show them side by side in the `c.` columns.
 
 The Atlas tab embeds four files in `crates/incentive-app/assets/atlas/`. They were made with these commands, one at a
-time, which regenerate them byte for byte: about 36 minutes on 8 CPUs in all with the desktop under other load (a load
-average of about 16, 2026-11-27), the confirmation on seeds 9 to 16 included (about 4 to 5 minutes for each Goodhart
-search and 13 to 14 each for the map and the Pareto front). Raise `--generations`, `--batch`, `--seeds`,
+time, which regenerate them byte for byte: about 20 minutes on 8 CPUs in all with the desktop under other load (a load
+average of about 9, 2026-11-29), the confirmation on seeds 9 to 16 included (under 3 minutes for each Goodhart search,
+about 8 for the map and 7 for the Pareto front). Raise `--generations`, `--batch`, `--seeds`,
 `--population` or `--days` to regenerate them at a larger scale (the app needs a rebuild to embed new files):
 
 ```text
