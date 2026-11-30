@@ -66,6 +66,15 @@ const fn splitmix64(x: u64) -> u64 {
     z ^ (z >> 31)
 }
 
+/// A post's fixed pseudo-random place among the posts of its day: the
+/// chronological feed and the in-network cap order the posts of one day by
+/// it, newest first, so the order in which the day's posts were written
+/// (people before bots) does not decide which come first (lab #69). It is a
+/// bijection of the post id, so no two posts share a place.
+pub(crate) const fn day_slot(post: u32) -> u64 {
+    splitmix64(post as u64)
+}
+
 /// A generator for one `(seed, day, entity, stream)` cell.
 pub(crate) fn stream_rng(seed: u64, day: u32, entity: u64, stream: Stream) -> StreamRng {
     let a = splitmix64(seed ^ splitmix64(stream as u64));

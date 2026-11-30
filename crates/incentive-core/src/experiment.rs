@@ -1937,7 +1937,8 @@ mod tests {
     }
 
     /// The treated read the chronological feed of their in-network posts:
-    /// no recommendation, newest first, nothing scored. Everyone else's feed,
+    /// no recommendation, newest first (the posts of one day in their fixed
+    /// pseudo-random order, lab #69), nothing scored. Everyone else's feed,
     /// and the treated's in the placebo, is the ranked one, on the same draws.
     #[test]
     fn the_treated_read_the_chronological_feed_and_nobody_else_does() {
@@ -1948,8 +1949,12 @@ mod tests {
                 treated += 1;
                 assert!(real.iter().all(|c| c.in_network), "a recommendation");
                 assert!(
-                    real.windows(2)
-                        .all(|w| (w[0].item_day, w[0].post) >= (w[1].item_day, w[1].post)),
+                    real.windows(2).all(|w| {
+                        crate::ranking::newest_first(
+                            (w[0].item_day, w[0].post),
+                            (w[1].item_day, w[1].post),
+                        ) != std::cmp::Ordering::Greater
+                    }),
                     "not newest first"
                 );
                 assert!(real.iter().all(|c| c.score == 0.0));

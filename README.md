@@ -22,9 +22,9 @@ assumed to behave), so a conclusion can be tested against a different world.
 It is a toy model for building intuition, not a forecast of any real platform. Claims come from many seeded runs with
 their spread, never from a single run. How far its results can be trusted is assessed in
 [docs/validation.md](docs/validation.md) and counted under `validate` below. Its known limits are in section 16 of
-[docs/model.md](docs/model.md); one of them, found in round 5 (2026-11-29) and not yet fixed, is that feeds order a
-day's posts by post id, which puts the bots' posts first. The see-less backfire (H8), the size of the shift toward
-misinformation under a chronological feed and the sign of the break's wellbeing gain (fact 6) rest on that order.
+[docs/model.md](docs/model.md). Every post has a fixed pseudo-random place among the posts of its day, the same for
+every viewer: round 5 (2026-11-29) found that ordering a day's posts by post id put the bots' posts first, and round 6
+made the neutral order part of the model and refitted the constants on it.
 
 ## Layout
 
@@ -57,11 +57,13 @@ wasm-bindgen --out-dir dist --target web --out-name symbios-incentive-lab --no-t
 cp index.html dist/
 ```
 
-The population starts at 2,000 people natively and 1,000 in the browser; both can be changed. The simulation advances
+The population starts at 2,000 people, natively and in the browser, and can be changed. The native app starts paused
+at 5 days per second; the browser starts playing at full speed as soon as the page has loaded. The simulation advances
 within a time budget of about 10 ms per frame, so the window stays responsive at any speed. The documented findings
-are stated for 2,000 people and 365 days, and some depend on the size: of the 52 required checks of the three
-batteries five change verdict between 1,000, 2,000 and 4,000 people. At the browser's 1,000 people the break's
-wellbeing gain (fact 6) is about 0 and the see-less backfire (H8) is undecided (docs/model.md, sections 13.3 and 16).
+are stated for 2,000 people and 365 days, and some depend on the size: of the 50 required checks of the three
+batteries four change verdict between 1,000, 2,000 and 4,000 people. Fact 2's rise and fact 3's misinformation ratio
+are undecided at 1,000 and 2,000 people and pass at 4,000, V4 is undecided at 2,000 only and V5's partisan half at
+4,000 only (docs/model.md, section 13.3).
 
 A tour of the views:
 
@@ -83,9 +85,9 @@ A tour of the views:
 - **Compare:** two designs on the same seed and world in lockstep, overlaid charts, a table of the last 30 days, and
   "Check on 8 seeds", which runs both designs on seeds 9 to 16 and reports the means and the paired difference with
   a 95% confidence interval, computed as `incentive compare` does. The Atlas searches never ran on those seeds, but
-  the two designs the texts feature, the `max-engagement` preset and the Atlas's front design 34, were chosen among
-  the searches' finds on full-size runs of exactly these seeds, so for those two the check is not independent.
-  Seeds 17 to 32 and 33 to 48, which chose nothing, gave the same picture (docs/model.md, section 13.7).
+  the two designs the texts feature, the `max-engagement` and `coexistence` presets, were chosen among the searches'
+  finds on full-size runs of exactly these seeds, so for those two the check is not independent. Seeds 33 to 48,
+  which chose nothing, gave the same picture (docs/model.md, section 13.7).
   "Show components" adds the benefit index's five parts, the two indices without polarisation and without creators,
   and net revenue. A `~` marks a mean that was still moving at the end of its runs (docs/model.md, section 9).
 - **Scenarios:** the five challenges. Your design runs against the fixed baseline; at the end every goal is judged on
@@ -219,18 +221,19 @@ is judged and shown like any other but counts neither among the required checks 
 table marks it "(reported)" and a line under the table counts such rows. The one such row is V1's time a second
 time, in the unit the field reports it in: the change in standard deviations of the treated's daily time in the week
 before the experiment, with the field's interval as its band. It was added after a review had estimated its value,
-so it is no test. At the defaults on 16 seeds V1's time passes in the registered unit (a relative change of -0.066,
-band -0.10 to 0.05) and fails in the field's (-0.130 SD against -0.050 to +0.004).
+so it is no test. At the defaults on 16 seeds V1's time passes in the registered unit (a relative change of -0.055,
+band -0.10 to 0.05) and fails in the field's (-0.108 SD against -0.050 to +0.004).
 
-How the model fares, counted as registered (docs/validation.md): of the 21 required checks 13 pass, 2 are undecided
-and 6 fail, and of the 14 that are genuine tests 8 pass, 1 is undecided and 5 fail. At first contact, on 8 seeds, the
+How the model fares, counted as registered (docs/validation.md): of the 21 required checks 11 pass, 4 are undecided
+and 6 fail, and of the 14 that are genuine tests 7 pass, 2 are undecided and 5 fail. At first contact, on 8 seeds, the
 counts were 11, 5 and 5 of 21, and 5, 5 and 4 of 14. Under rules changed later, with the results known, they are
-15, 2 and 4 of 21, and 8 passes among 11 genuine tests after three checks leave the count; every check that left
-the count had failed as registered. Of the eight genuine passes five were passes at first contact and three came
+13, 4 and 4 of 21, and 7, 2 and 2 of the 11 genuine tests left after three checks leave the count; every check that
+left the count had failed as registered. Of the seven genuine passes five were passes at first contact and two came
 after changes that followed the battery's own results; five have a band that ends at or contains the no-effect
-value, and one, V1's time, fails in the field's own unit. All eight keep their verdict with every adaptive mechanism
-switched off and with nobody leaving the platform, so the battery tests neither adaptation nor churn; its passes
-depend on the appeal of hostility and on habit.
+value, and one, V1's time, fails in the field's own unit. All seven keep their verdict with nobody leaving the
+platform and six of them with every adaptive mechanism switched off (V5's partisan half becomes undecided), so the
+battery barely tests adaptation and not churn. Six of the seven change verdict without the appeal of hostility or
+without habit: its passes depend on them.
 
 Regenerate the calibration tables of section 13 of [docs/model.md](docs/model.md) as `report.md`, Markdown ready to
 paste: every preset at 365 and at 90 days (mean ± standard deviation, moving metrics marked), a list of named paired
@@ -251,7 +254,7 @@ toxic share and wrongful sanctions, then for engagement, harm and benefit each l
 interactions and each lever's Shapley share of the difference, all in the direction from A to B with 95% intervals:
 
 ```text
-target/release/incentive factorial --a engagement-maximiser --b front-34.json --days 365 --population 2000 \
+target/release/incentive factorial --a engagement-maximiser --b coexistence --days 365 --population 2000 \
     --levers notification_intensity,w_bridging,review_capacity,recommended_share,w_reply,w_like
 ```
 
@@ -267,19 +270,26 @@ by its generation number or `last`. The file keeps the search's base configurati
 `--days 365 --population 2000` to `compare` or `factorial` to run it at full size:
 
 ```text
-target/release/incentive config --from-atlas crates/incentive-app/assets/atlas/pareto.json --design 34 > front-34.json
+target/release/incentive config --from-atlas crates/incentive-app/assets/atlas/pareto.json --design 64 > front-64.json
 ```
+
+The two presets derived from searches are `max-engagement`, the current atlas's front design 64 at full size, and
+`coexistence`, the levers of front design 34 of an earlier atlas (round 4's). In the current atlas front design 34 is
+another design, so the coexistence design is reached as a preset: `config --preset coexistence`, or `coexistence` as
+`--a` or `--b`.
 
 ### Robustness across worlds
 
 `robustness` asks whether the model's results survive other worlds. It runs a battery in many sampled worlds: the
-stylized facts (`--battery facts`), the headline claims H1 to H9 (`--battery headline`, the exhibit claims of
+stylized facts (`--battery facts`), the headline claims H1 to H7 and H9 (`--battery headline`, the exhibit claims of
 sections 13.3 and 13.7 of [docs/model.md](docs/model.md) written as band checks, in
 `crates/incentive-core/src/headline.rs`), the out-of-sample checks V1 to V10 under the integrity preset
-(`--battery validation`, as `validate` judges them), or all three (`all`, the default). H9, the coexistence claim,
-compares front design 34 of the Atlas with the `max-engagement` preset and the engagement ranking; its design is
-kept in the core, outside the preset list. The headline claims are in-sample, findings of the default world written
-as bands, so their test is how often they hold in other worlds and under other conditions. The default world runs every
+(`--battery validation`, as `validate` judges them), or all three (`all`, the default). H8, the see-less backfire,
+was retired by the owner's decision at the start of round 6, and the other ids were kept; with the order of a day's
+posts fixed later in the round, the backfire is gone. H9, the coexistence claim, compares
+the `coexistence` preset with the `max-engagement` preset and the engagement ranking. The headline claims are
+in-sample, findings of the default world written as bands, so their test is how often they hold in other worlds and
+under other conditions. The default world runs every
 variant of every fact or claim on seeds 1 to `--seeds` (default 2), or 1 to `--reference-seeds` when that is given;
 each sampled world runs as many seeds from a block of its own (the same seeds offset by 1,000 times the world's
 number), so no two worlds share seeds. Seeds are paired across variants, and every run is at its battery's full
@@ -341,7 +351,7 @@ Which world assumptions vary, and how:
   the whole design). The header and the summary name the conditions and the varied assumptions they hold at one
   value (`set` and `held_by_set` in the settings of `worlds.json` and `summary.json`).
 
-With `--worlds 0` a condition runs on the default world alone, which is how round 5 read the default world under
+With `--worlds 0` a condition runs on the default world alone, which is how rounds 5 and 6 read the default world under
 nine fixed conditions (section 13.3 of [docs/model.md](docs/model.md)): two sizes and two horizons, set with
 `--population` and `--days`, and adaptation off, hostility's appeal off, a tenth of the bots, habit off and nobody
 leaving, each set with `--set`. For example, the three batteries on seeds 1 to 16 without the appeal of hostility:
@@ -387,7 +397,8 @@ batteries a world took about 24 seconds on 8 CPUs for its 56 distinct runs (28 d
 on two worlds); with `--seeds-noisy 4` it takes about 45 seconds for 94 distinct runs (measured on two worlds of the
 plausible ranges, 2026-11-27). With the facts and the claims alone it took about 17 seconds for 32 distinct runs (the
 facts have 10 distinct arms and the claims 7), and the validation battery adds 12 arms the others do not share. These
-timings were taken before H9, which adds two arms to the claims: the `max-engagement` preset and front design 34.
+timings were taken before H9, which adds two arms to the claims (the `max-engagement` and `coexistence` presets),
+and before H8's retirement, which removed one.
 The default world runs in every command.
 
 ### Exploring the design space
@@ -405,28 +416,35 @@ target/release/incentive explore goodhart --proxy survey_satisfaction   # one ob
 
 `--generations`, `--batch` and `--mutation-rate` tune a search; `map` also takes `--grid` (cells per axis,
 default 16) and `--initial` (designs before the first generation, the presets first). `map` and `pareto` start from
-every preset except `max-engagement`, which comes from an earlier Pareto search (the current atlas's front design 64).
-The findings are in section 13.7 of [docs/model.md](docs/model.md). Three qualifications belong beside their
-numbers:
+every preset except the two that come from earlier Pareto searches, `max-engagement` and `coexistence`, so a new
+search does not start from an earlier atlas's finds. The findings are in section 13.7 of [docs/model.md](docs/model.md).
+Three qualifications belong beside their numbers:
 
-- `max-engagement` is one of four designs level at the top, within 2% of each other in engagement, and third of
-  the four on seeds that chose nothing. Two of the four do more harm than the engagement ranking, the preset among
-  them, and two do less, so "the most engaging design does more harm" is true of the preset and not of the set. No
-  rule picks one design for a headline number.
-- Coexistence (headline claim H9). The Atlas's front design 34 keeps 84% of the preset's engagement at 21% of its
-  harm, with 1.38 times the engagement ranking's engagement at a quarter of its harm; against the four designs
-  level at the top on fresh seeds, about 84% of their engagement at 21% to 29% of their harm. That is after one
-  simulated year: the share of the preset's engagement is 76% after 180 days and 101% after 730. Its lead over the
-  engagement ranking comes almost entirely from more people staying on it: when nobody can leave, the lead is 3%
-  instead of 38%, and design 34 then has 72% of the preset's engagement, below H9's bound. H9 is an in-sample
-  claim whose bands were fixed with the default world's values known. On worlds no earlier run had drawn it holds
-  in 96% of jittered and 86% of plausible worlds, and in 19% of the non-degenerate worlds on the revised ranges:
-  there design 34 still has less harm than the preset in 96% of the worlds and beats the engagement ranking on
-  both counts in about nine in ten, but its harm is at most half the preset's in 22% (docs/validation.md, 6.7).
-- Revenue. Design 34 earns 2.66 times the preset's net revenue, but the preset pays 45% of its revenue to creators
-  while design 34 pays nothing and sells a subscription. With the preset's payout at 0 the ratio is 1.32; with the
-  subscription tier off design 34 earns 9.7 a day against the engagement ranking's 10.7 and the preset's 6.3, and
-  from ads alone 8.75 against 10.4 and 11.4.
+- `max-engagement` is the most engaging design of the current atlas, picked by full-size runs on seeds 9 to 16: an
+  engagement index of 0.285, 1.79 times the engagement ranking's, with more harm (0.441 against 0.345). Two designs
+  are level at the top, within 2% of each other in engagement: the preset and the one it replaced (the previous
+  atlas's front design 64), and both do more harm than the engagement ranking. Within 5% of the top lie eleven
+  designs with harm from 0.23 to 0.44; on seeds 33 to 48, which chose nothing, four of them do more harm than the
+  engagement ranking, five less and two are level. So "the most engaging design does more harm" is true of the two
+  at the top and not of the wider set. No rule picks one design for a headline number.
+- Coexistence (headline claim H9). On seeds 33 to 48, which chose nothing, the `coexistence` preset ("Coexistence
+  design found") keeps about 85% of the `max-engagement` preset's engagement at a sixth of its harm (per-seed ratios
+  0.847 and 0.166), with 1.49 times the engagement ranking's engagement at about a fifth of its harm (0.223); against
+  the eleven designs within 5% of the top it has 85% of the highest engagement and at most 32% of any one's harm. No
+  front design of the current atlas has at least its engagement and at most its harm. That is after one simulated
+  year: on seeds 1 to 16 its share of the preset's engagement is 83% after a year, 76% after 180 days and 101%
+  after 730 days. Its lead over the engagement ranking comes almost entirely from more people staying on it: when
+  nobody can leave, the lead is 1% instead of 47%, and the coexistence preset then has 68% of the preset's
+  engagement, below H9's bound of 75%. H9 is an in-sample claim whose bands were fixed with the default world's
+  values known. In round 6's sampled worlds it holds in 90% of jittered and 90% of plausible worlds, and in 21% of
+  the non-degenerate worlds on the revised ranges. Over those 189 non-degenerate worlds the coexistence preset has
+  less harm than the `max-engagement` preset in 98%, at most half its harm in 25%, and is ahead of the engagement
+  ranking in engagement in 86% and in harm in 92% (docs/validation.md, 6.7).
+- Revenue (seeds 9 to 16). The coexistence preset earns 21.85 a day, 3.85 times the `max-engagement` preset's net
+  5.67, but the preset pays half of its revenue (5.67 of 11.34) to creators, while the coexistence preset pays
+  nothing and earns 63% of its revenue from its subscription tier. With the preset's payout at 0 the ratio is 1.63;
+  with the subscription tier off the coexistence preset earns 9.32 a day against the engagement ranking's 9.60 and
+  the preset's 3.83, and from ads alone 8.09 against 9.29 and 7.41.
 
 A search selects designs on few seeds, so its winners are partly lucky draws. After the search every design that ends
 up in the file (the map's elites, the front, every Goodhart generation's best) is re-evaluated at the same size on
@@ -435,9 +453,9 @@ search's, as `confirmed` for each design and `confirm_seeds` in its settings (fi
 printed tables show them side by side in the `c.` columns.
 
 The Atlas tab embeds four files in `crates/incentive-app/assets/atlas/`. They were made with these commands, one at a
-time, which regenerate them byte for byte: about 20 minutes on 8 CPUs in all with the desktop under other load (a load
-average of about 9, 2026-11-29), the confirmation on seeds 9 to 16 included (under 3 minutes for each Goodhart search,
-about 8 for the map and 7 for the Pareto front). Raise `--generations`, `--batch`, `--seeds`,
+time, which regenerate them byte for byte: about 22 minutes on 8 CPUs in all with the desktop under other load (a load
+average of about 10, 2026-11-29), the confirmation on seeds 9 to 16 included (about 5 and 3 minutes for the two
+Goodhart searches, 7.5 for the map and 7 for the Pareto front). Raise `--generations`, `--batch`, `--seeds`,
 `--population` or `--days` to regenerate them at a larger scale (the app needs a rebuild to embed new files):
 
 ```text

@@ -135,8 +135,11 @@ pub(super) fn gather(
     scratch.raw.clear();
     gather_in_network(ctx, scratch);
     if scratch.raw.len() > in_cap {
-        let newest_first =
-            |a: &Origin, b: &Origin| b.item_day.cmp(&a.item_day).then(b.post.cmp(&a.post));
+        // The cap keeps the newest posts, those of one day in their fixed
+        // pseudo-random order (lab #69).
+        let newest_first = |a: &Origin, b: &Origin| {
+            super::newest_first((a.item_day, a.post), (b.item_day, b.post))
+        };
         if in_cap == 0 {
             scratch.raw.clear();
         } else {

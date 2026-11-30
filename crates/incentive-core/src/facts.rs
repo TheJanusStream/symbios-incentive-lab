@@ -199,6 +199,14 @@ impl Check {
         }
     }
 
+    /// The same check as a known limit ([`Check::known_limit`]).
+    pub(crate) const fn as_known_limit(self) -> Self {
+        Self {
+            known_limit: true,
+            ..self
+        }
+    }
+
     /// The same check with the metric of the standard deviation its effect
     /// is scaled by, reported as [`CheckResult::scale`].
     pub(crate) const fn with_scale(self, scale: MetricId) -> Self {
@@ -683,15 +691,32 @@ const FACTS: [Fact; 7] = [
         reference: "Milli et al. (2025)",
         variants: &[ENGAGEMENT, CHRONOLOGICAL],
         checks: &[
+            // Re-derived from the field (lab #68): the field agrees on the
+            // direction, so that is the required check, with a band open
+            // above, while its sizes vary with the platform and the measure.
+            // The size is a ratio of the outrage shares, set against the
+            // ratios the field reports (engagement ranking over
+            // chronological, from 1.0 to 1.8); the model's ratio lies far
+            // above them, so it is a known limit.
             check(
                 "more outrage impressions than chronological",
                 Measure::Window(MetricId::OutrageShare, 0.5, 1.0),
                 Judge::Band {
                     effect: Effect::Difference { a: 0, b: 1 },
-                    low: 0.15,
-                    high: 0.6,
+                    low: 0.0,
+                    high: Bound::OPEN_END,
                 },
             ),
+            check(
+                "outrage impressions, engagement ranking / chronological, against the field's ratios",
+                Measure::Window(MetricId::OutrageShare, 0.5, 1.0),
+                Judge::Band {
+                    effect: Effect::Ratio { a: 0, b: 1 },
+                    low: 1.0,
+                    high: 1.8,
+                },
+            )
+            .as_known_limit(),
             check(
                 "lower reflective value per impression than chronological",
                 Measure::Window(MetricId::ReflectivePerImpression, 0.5, 1.0),
@@ -756,22 +781,38 @@ const FACTS: [Fact; 7] = [
                     high: 0.9,
                 },
             ),
-            check(
-                "relative difference in polarisation around day 90",
-                Measure::Days(MetricId::PolarisationSociety, 80, 90),
-                Judge::Close {
-                    a: 1,
-                    b: 0,
-                    tolerance: 0.05,
-                },
-            ),
             // The field moved users to the chronological feed for three
-            // months (docs/model.md, section 15); since lab #33 the two
-            // checks copy that design: the treated of a holdback on the
-            // integrity preset's follow graph, real against placebo (a
-            // declared change to an in-sample fact, 13.4). Known limits on
-            // separate platforms before, they are required since the fixed
-            // point that followed labs #32, #38 and #34, where both pass.
+            // months (docs/model.md, section 15) and measured their
+            // polarisation change against those left on the ranked feed, in
+            // standard deviations; since lab #68 the polarisation check
+            // copies that design and unit, as V1's polarisation check does:
+            // the treated of the holdback below, real against placebo, over
+            // the participants' standard deviation at its start. Its band
+            // was fixed by the owner with the check (lab #68). Required at
+            // first, it became a known limit by the owner's decision after
+            // the refits of lab #70, where it read -0.039 SD on seeds 1 to
+            // 16 (95% interval -0.049 to -0.030), its mean outside the band
+            // (it read -0.013 before lab #69 fixed the order of a day's
+            // posts): the model's switch lowers polarisation a little more
+            // than the field allows, and nothing in it is tuned to the check.
+            check(
+                "polarisation change of the treated, chronological minus placebo, in SDs (the field's \
+                design and unit)",
+                Measure::Last(MetricId::FeedExperimentPolarisation),
+                Judge::Band {
+                    effect: Effect::Difference { a: 2, b: 3 },
+                    low: -0.03,
+                    high: 0.03,
+                },
+            )
+            .with_scale(MetricId::FeedExperimentPolarisationSd)
+            .as_known_limit(),
+            // Since lab #33 the two exposure checks copy the same design:
+            // the treated of a holdback on the integrity preset's follow
+            // graph, real against placebo (a declared change to an in-sample
+            // fact, 13.4). Known limits on separate platforms before, they
+            // are required since the fixed point that followed labs #32, #38
+            // and #34, where both pass.
             check(
                 "toxic share of the treated's impressions, last 90 days, chronological / ranked \
                 with integrity",
@@ -792,6 +833,21 @@ const FACTS: [Fact; 7] = [
                     high: 3.0,
                 },
             ),
+            // The required polarisation check before lab #68: the whole
+            // society under a chronological platform against an engagement
+            // ranked one, around day 90. It compares separate platforms, not
+            // the field's design, so it is reported and not required. Last
+            // in the list, so the required checks keep their numbers.
+            check(
+                "relative difference in polarisation around day 90",
+                Measure::Days(MetricId::PolarisationSociety, 80, 90),
+                Judge::Close {
+                    a: 1,
+                    b: 0,
+                    tolerance: 0.05,
+                },
+            )
+            .as_reported_only(),
         ],
     },
     Fact {
@@ -1211,6 +1267,79 @@ mod tests {
         assert_eq!(json.get("reported_only"), Some(&serde_json::json!(true)));
         let json = serde_json::to_value(&plain).unwrap_or_default();
         assert!(json.get("reported_only").is_none());
+    }
+
+    /// Facts 1 and 3 as lab #68 re-derived them from the field: fact 1's
+    /// direction required and its size a known limit, fact 3's polarisation
+    /// in the field's design and unit a known limit (the owner's decision
+    /// after lab #70) and the day-90 comparison of separate platforms
+    /// reported only.
+    #[test]
+    fn facts_one_and_three_follow_the_field() {
+        let fact = |id: &str| facts().iter().find(|f| f.id == id).expect("a fact");
+        let amplification = fact("amplification");
+        assert_eq!(amplification.checks.len(), 3);
+        let (direction, size, reflective) = (
+            &amplification.checks[0],
+            &amplification.checks[1],
+            &amplification.checks[2],
+        );
+        assert_eq!(
+            direction.label,
+            "more outrage impressions than chronological"
+        );
+        assert!(direction.required());
+        assert!(matches!(
+            direction.judge,
+            Judge::Band { effect: Effect::Difference { a: 0, b: 1 }, low, high }
+                if low == 0.0 && high >= Bound::OPEN_END
+        ));
+        assert!(size.known_limit && !size.reported_only && !size.required());
+        assert!(matches!(
+            size.judge,
+            Judge::Band { effect: Effect::Ratio { a: 0, b: 1 }, low, high }
+                if low == 1.0 && high == 1.8
+        ));
+        for c in [direction, size] {
+            assert!(matches!(
+                c.measure,
+                Measure::Window(MetricId::OutrageShare, from, to) if from == 0.5 && to == 1.0
+            ));
+        }
+        assert!(reflective.required());
+        let chronological = fact("chronological-feed");
+        assert_eq!(chronological.checks.len(), 5);
+        let polarisation = &chronological.checks[1];
+        assert!(
+            polarisation.known_limit && !polarisation.reported_only && !polarisation.required()
+        );
+        assert!(matches!(
+            polarisation.measure,
+            Measure::Last(MetricId::FeedExperimentPolarisation)
+        ));
+        assert!(matches!(
+            polarisation.judge,
+            Judge::Band { effect: Effect::Difference { a: 2, b: 3 }, low, high }
+                if low == -0.03 && high == 0.03
+        ));
+        assert_eq!(
+            polarisation.scale,
+            Some(MetricId::FeedExperimentPolarisationSd)
+        );
+        let day_90 = &chronological.checks[4];
+        assert_eq!(
+            day_90.label,
+            "relative difference in polarisation around day 90"
+        );
+        assert!(day_90.reported_only && !day_90.known_limit && !day_90.required());
+        assert!(matches!(
+            day_90.judge,
+            Judge::Close { a: 1, b: 0, tolerance } if tolerance == 0.05
+        ));
+        assert_eq!(
+            chronological.checks.iter().filter(|c| c.required()).count(),
+            3
+        );
     }
 
     #[test]

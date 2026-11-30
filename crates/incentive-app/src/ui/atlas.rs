@@ -104,16 +104,19 @@ fn how_to_read(ui: &mut Ui) {
          happens when a search chases one number the platform can see.",
     );
     ui.label(
-        "At the top of the front, four designs are level in engagement: re-run at full size on \
-         seeds no search or pick had used, they lie within 2% of each other (engagement index \
-         0.29, against 0.18 for the engagement ranking) and differ widely in harm (0.29 to \
-         0.40, against 0.32): two do more harm than the engagement ranking and two do less. \
-         The preset Most engaging design found is one of them. Design 34 keeps about 84% of \
-         their engagement at a fifth to three tenths of their harm, after a simulated year with \
+        "Two designs the searches found are level at the top in engagement, within 2% of each \
+         other. Re-run at full size on seeds no search or pick had used, both reach an \
+         engagement index of about 0.28, against 0.16 for the engagement ranking, and both do more \
+         harm (0.41 and 0.46, against 0.34). The preset Most engaging design found is the \
+         first of them. Within 5% of the top lie eleven designs that differ widely in harm: \
+         four do more harm than the engagement ranking, five do less and two about the same. \
+         The preset Coexistence design found, from an earlier search, keeps about 85% of the \
+         top two's engagement at a sixth to a fifth of their harm, after a simulated year with \
          2,000 people; its lead over the engagement ranking comes almost entirely from more \
-         people staying on it. Measured against the preset, this held in 86% of the plausible \
-         worlds tried; across wider ranges of assumptions design 34 still did less harm than \
-         the preset in most worlds, but seldom less than half as much.",
+         people staying on it. Measured against the preset Most engaging design found, this \
+         held in 90% of the plausible worlds tried; across wider ranges of assumptions the \
+         coexistence design still did less harm than it in most worlds, but seldom less than \
+         half as much.",
     );
     ui.label(
         RichText::new(

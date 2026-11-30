@@ -10,8 +10,10 @@
 //! the owner before the claims were run across worlds (lab #31); a band
 //! open on one side uses a large finite bound. H9, coexistence, joined them
 //! with lab #59: its bands were fixed with its default-world values and a
-//! review's runs known, so like H1 to H8 it is an in-sample claim, and its
-//! test is how often it holds in worlds no run had seen.
+//! review's runs known, so like H1 to H7 it is an in-sample claim, and its
+//! test is how often it holds in worlds no run had seen. H8, a strong
+//! see-less penalty backfiring under bot brigading, was retired (lab #67);
+//! the other claims keep their ids, so the battery is H1 to H7 and H9.
 //!
 //! Each variant replaces the design with its preset's and keeps the run, the
 //! population and the world of the configuration it starts from, so a claim
@@ -25,7 +27,8 @@ use crate::presets::{coexistence_design, max_engagement, quality_bridging};
 /// The bound standing in for infinity in a band open on one side.
 const OPEN: f32 = 1.0e9;
 
-/// Every headline claim: H1 to H8 in the order of lab #31, then H9 (lab #59).
+/// Every headline claim: H1 to H7 in the order of lab #31, then H9 (lab #59);
+/// H8 was retired (lab #67) and its id is not reused.
 pub fn headline_claims() -> &'static [Fact] {
     &CLAIMS
 }
@@ -56,9 +59,10 @@ const MAX: Variant = Variant {
         max_engagement(&mut c.design);
     },
 };
-/// H9's coexistence design, front design 34 of the same atlas (lab #59).
+/// H9's coexistence design (lab #59): front design 34 of the Pareto atlas of
+/// 2026-11-29, the coexistence preset since lab #66.
 const COEXISTENCE: Variant = Variant {
-    label: "front design 34 of the atlas",
+    label: "coexistence design found",
     apply: |c| {
         c.design = DesignLevers::default();
         coexistence_design(&mut c.design);
@@ -80,7 +84,7 @@ const fn summary(label: &'static str, id: MetricId, effect: Effect, low: f32, hi
     )
 }
 
-const CLAIMS: [Fact; 9] = [
+const CLAIMS: [Fact; 8] = [
     Fact {
         id: "H1",
         title: "A calmer feed cuts harm far more than engagement",
@@ -253,25 +257,6 @@ const CLAIMS: [Fact; 9] = [
             0.0,
         )],
     },
-    Fact {
-        id: "H8",
-        title: "A strong see-less penalty backfires under bot brigading",
-        reference: "docs/model.md 13.3, findings of v0.1 (row 6): harm index +0.251",
-        variants: &[
-            ER,
-            Variant {
-                label: "engagement ranking, w_see_less 5",
-                apply: |c| er_with(c, |d| d.w_see_less = 5.0),
-            },
-        ],
-        checks: &[summary(
-            "harm index, w_see_less 5 minus 0",
-            MetricId::HarmIndex,
-            Effect::Difference { a: 1, b: 0 },
-            0.0,
-            OPEN,
-        )],
-    },
     // Coexistence (lab #59): the bands are those of the issue, fixed before
     // any run of the claim across worlds, with the default world's values
     // known. It runs on the base seed tier.
@@ -285,28 +270,28 @@ const CLAIMS: [Fact; 9] = [
         variants: &[ER, MAX, COEXISTENCE],
         checks: &[
             summary(
-                "engagement index, design 34 / most engaging design",
+                "engagement index, coexistence design / most engaging design",
                 MetricId::EngagementIndex,
                 Effect::Ratio { a: 2, b: 1 },
                 0.75,
                 OPEN,
             ),
             summary(
-                "harm index, design 34 / most engaging design",
+                "harm index, coexistence design / most engaging design",
                 MetricId::HarmIndex,
                 Effect::Ratio { a: 2, b: 1 },
                 -OPEN,
                 0.5,
             ),
             summary(
-                "engagement index, design 34 / engagement ranking",
+                "engagement index, coexistence design / engagement ranking",
                 MetricId::EngagementIndex,
                 Effect::Ratio { a: 2, b: 0 },
                 1.0,
                 OPEN,
             ),
             summary(
-                "harm index, design 34 / engagement ranking",
+                "harm index, coexistence design / engagement ranking",
                 MetricId::HarmIndex,
                 Effect::Ratio { a: 2, b: 0 },
                 -OPEN,
@@ -323,15 +308,23 @@ mod tests {
     use crate::presets::preset;
     use crate::simulation::Simulation;
 
+    /// The battery is H1 to H7 and H9, H8 retired without renumbering
+    /// (lab #67), with 16 checks, every one required.
     #[test]
     fn claims_are_well_formed() {
         let claims = headline_claims();
-        assert_eq!(claims.len(), 9);
-        for (i, claim) in claims.iter().enumerate() {
-            assert_eq!(claim.id, format!("H{}", i + 1));
+        let ids: Vec<&str> = claims.iter().map(|c| c.id).collect();
+        assert_eq!(ids, ["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H9"]);
+        for claim in claims {
             assert!(claim.variants.len() >= 2 && !claim.checks.is_empty());
             assert!(claim.checks.iter().all(Check::required));
         }
+        let required = claims
+            .iter()
+            .flat_map(|c| c.checks.iter())
+            .filter(|c| c.required())
+            .count();
+        assert_eq!(required, 16);
     }
 
     /// The variants set the presets' designs and keep the world they start
@@ -364,13 +357,13 @@ mod tests {
     }
 
     /// H9 as lab #59 states it: the engagement ranking, the most engaging
-    /// design found and front design 34 of the atlas, in any world; four
-    /// ratios of design 34 on the summary window, engagement at least 0.75
-    /// and harm at most 0.5 of the most engaging design's, engagement at
-    /// least 1 and harm at most 1 of the engagement ranking's.
+    /// design found and the coexistence preset (lab #66), in any world; four
+    /// ratios of the coexistence design on the summary window, engagement at
+    /// least 0.75 and harm at most 0.5 of the most engaging design's,
+    /// engagement at least 1 and harm at most 1 of the engagement ranking's.
     #[test]
     fn h9_is_the_coexistence_claim_of_lab_59() {
-        let h9 = &headline_claims()[8];
+        let h9 = &headline_claims()[7];
         assert_eq!(h9.id, "H9");
         assert_eq!(
             h9.title,
@@ -394,8 +387,12 @@ mod tests {
         let mut design = DesignLevers::default();
         coexistence_design(&mut design);
         assert_eq!(configs[2].design, design);
-        // The third design is its own: no preset, and valid in the world.
-        for p in crate::presets::presets() {
+        // The third design is the coexistence preset's, and no other's.
+        assert_eq!(configs[2].design, preset_design("coexistence"));
+        for p in crate::presets::presets()
+            .iter()
+            .filter(|p| p.id != "coexistence")
+        {
             assert_ne!(p.design(), configs[2].design, "{}", p.id);
         }
         for c in &configs {

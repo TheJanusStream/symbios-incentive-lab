@@ -20,7 +20,8 @@ use candidates::{fill_signals, gather};
 pub enum FeedKind {
     /// The main ranking with the design's weights.
     Ranked,
-    /// Followed accounts only, newest first.
+    /// Followed accounts only, newest first; the posts of one day in a
+    /// fixed pseudo-random order (lab #69).
     Chronological,
     /// The alternative quality-ranked feed.
     Quality,
@@ -356,12 +357,25 @@ pub(crate) fn observed_rates(post: &Post, style: &StyleRates) -> StyleRates {
     }
 }
 
-/// Orders the candidates and keeps the first `limit`.
+/// The newest-first order of the chronological feed and of the in-network
+/// cap, on `(day, post id)` keys (lab #69): the later day first, and within
+/// a day the higher of the posts' fixed pseudo-random places
+/// ([`rng::day_slot`]), then the higher post id. Post ids rise in the order
+/// the day's posts were written, people's before the bots', so breaking the
+/// tie by the id alone put the bots' posts of a day first.
+pub(crate) fn newest_first(a: (u32, u32), b: (u32, u32)) -> std::cmp::Ordering {
+    b.0.cmp(&a.0)
+        .then(rng::day_slot(b.1).cmp(&rng::day_slot(a.1)))
+        .then(b.1.cmp(&a.1))
+}
+
+/// Orders the candidates and keeps the first `limit`: the chronological
+/// feed newest first ([`newest_first`]), the others by score.
 fn order(kind: FeedKind, diversity: f32, limit: usize, scratch: &mut FeedScratch) {
     let cands = &mut scratch.candidates;
     match kind {
         FeedKind::Chronological => {
-            cands.sort_by(|a, b| b.item_day.cmp(&a.item_day).then(b.post.cmp(&a.post)));
+            cands.sort_by(|a, b| newest_first((a.item_day, a.post), (b.item_day, b.post)));
         }
         _ if diversity <= 0.0 => {
             cands.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.post.cmp(&b.post)));
@@ -434,6 +448,52 @@ mod tests {
             &[1.0 / 6.0; 6],
             &config.world,
         )
+    }
+
+    /// The newest-first order (lab #69): days newest first, and within a
+    /// day no longer the bots' posts first. Bots write after people, so
+    /// their post ids are the day's highest and an order by id alone put all
+    /// of them at the top of the day.
+    #[test]
+    fn newest_first_no_longer_puts_a_days_bot_posts_first() {
+        // Day 5: people's posts 100 to 299, then the bots' 300 to 319; a few
+        // posts of days 4 and 6 around them.
+        let people = 100..300u32;
+        let bots = 300..320u32;
+        let mut keys: Vec<(u32, u32)> = (0..100).map(|id| (4, id)).collect();
+        keys.extend(people.clone().map(|id| (5, id)));
+        keys.extend(bots.clone().map(|id| (5, id)));
+        keys.extend((320..340).map(|id| (6, id)));
+        let by_id = |a: (u32, u32), b: (u32, u32)| b.0.cmp(&a.0).then(b.1.cmp(&a.1));
+        let mut old = keys.clone();
+        old.sort_by(|&a, &b| by_id(a, b));
+        let mut new = keys.clone();
+        new.sort_by(|&a, &b| newest_first(a, b));
+        // Days newest first, every post kept once.
+        assert!(new.windows(2).all(|w| w[0].0 >= w[1].0));
+        assert_eq!(new.iter().filter(|k| k.0 == 6).count(), 20);
+        assert!(new[..20].iter().all(|k| k.0 == 6));
+        let mut sorted = new.clone();
+        sorted.sort_unstable();
+        let mut all = keys.clone();
+        all.sort_unstable();
+        assert_eq!(sorted, all);
+        // The top of day 5: all bots by id, mostly people now.
+        let top = |order: &[(u32, u32)]| -> usize {
+            order[20..40].iter().filter(|k| bots.contains(&k.1)).count()
+        };
+        assert_eq!(top(&old), 20);
+        assert!(top(&new) <= 5, "{} bot posts on top", top(&new));
+        assert!(
+            people.contains(&new[20].1),
+            "day 5 opens with {:?}",
+            new[20]
+        );
+        // The order is total: any input order gives the same result.
+        let mut reversed = keys;
+        reversed.reverse();
+        reversed.sort_by(|&a, &b| newest_first(a, b));
+        assert_eq!(reversed, new);
     }
 
     #[test]

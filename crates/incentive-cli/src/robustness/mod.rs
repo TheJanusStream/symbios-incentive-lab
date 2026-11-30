@@ -137,7 +137,8 @@ impl Mode {
 pub enum BatteryChoice {
     /// The stylized facts (docs/model.md, section 15).
     Facts,
-    /// The headline claims H1 to H9 (docs/model.md, 13.3 and 13.7).
+    /// The headline claims H1 to H7 and H9 (docs/model.md, 13.3 and 13.7;
+    /// H8 was retired).
     Headline,
     /// The out-of-sample validation checks V1 to V10 (lab #31), under the
     /// integrity preset.
@@ -2120,7 +2121,8 @@ mod tests {
     #[test]
     fn batteries_select_and_size() {
         assert_eq!(batteries(BatteryChoice::Facts).len(), 1);
-        assert_eq!(batteries(BatteryChoice::Headline)[0].items.len(), 9);
+        // H1 to H7 and H9: H8 was retired (lab #67).
+        assert_eq!(batteries(BatteryChoice::Headline)[0].items.len(), 8);
         let validation = batteries(BatteryChoice::Validation);
         assert_eq!(validation[0].items.len(), 10);
         assert!(std::ptr::eq(validation[0].items, validation_battery()));

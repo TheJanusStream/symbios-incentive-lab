@@ -33,7 +33,7 @@ fn main() {
         .as_ref()
         .map_or_else(Lab::default, screenshot::Plan::lab);
     #[cfg(target_arch = "wasm32")]
-    let lab = Lab::default();
+    let lab = Lab::browser_start();
 
     let mut app = App::new();
     app.insert_resource(ClearColor(Color::srgb(0.08, 0.08, 0.09)))

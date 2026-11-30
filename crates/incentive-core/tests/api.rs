@@ -25,7 +25,8 @@ fn presets_have_the_documented_ids() {
             "subscription",
             "engagement-paid-creators",
             "integrity-ranking",
-            "max-engagement"
+            "max-engagement",
+            "coexistence"
         ]
     );
     assert!(

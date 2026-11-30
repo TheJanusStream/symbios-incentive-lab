@@ -76,7 +76,12 @@ fn social_reward_teaches_outrage() {
 /// already use, fact 6's `N = 2,000` for 365 days, with the band and the
 /// seeds unchanged: there the toxic ratio is 0.677 (0.215) and the
 /// polarisation check 0.0485 (0.0037), both inside their bounds on the
-/// seed mean.
+/// seed mean. Since lab #68 the polarisation check is the treated's change
+/// in standard deviations, chronological minus placebo, within -0.03 to
+/// +0.03, and the day-90 comparison is reported only. At this size it read
+/// -0.0167 (0.0155) before lab #69's order of a day's posts and -0.0480
+/// (0.0108) at lab #70's constants, outside its band, so by the owner's
+/// decision it is a known limit, which this test does not require.
 #[test]
 fn chronological_feed_cuts_time_and_barely_moves_polarisation() {
     check_sized("chronological-feed", 2_000, 365);

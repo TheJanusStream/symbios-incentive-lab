@@ -61,10 +61,11 @@ const GOODHART_ELITISM: usize = 2;
 /// stream of their own and not the search's.
 const INITIAL_STREAM: u64 = 0x9E37_79B9_7F4A_7C15;
 
-/// Presets taken from the atlas itself, left out of the initial designs: a
-/// search seeded with its own result could not regenerate the atlas it came
-/// from (docs/model.md, 13.7 and 14.1).
-const DERIVED_PRESETS: [&str; 1] = ["max-engagement"];
+/// Presets taken from an atlas, left out of the initial designs: a search
+/// seeded with its own result could not regenerate the atlas it came from
+/// (docs/model.md, 13.7 and 14.1), and the searches' initial designs stay
+/// independent of earlier atlases (lab #66).
+const DERIVED_PRESETS: [&str; 2] = ["max-engagement", "coexistence"];
 
 /// The presets a search starts from, in display order.
 fn seed_presets() -> impl Iterator<Item = &'static incentive_core::Preset> {

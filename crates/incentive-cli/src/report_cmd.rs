@@ -65,6 +65,7 @@ fn preset_label(id: &str) -> &str {
         "engagement-paid-creators" => "Paid",
         "integrity-ranking" => "Integrity",
         "max-engagement" => "Max",
+        "coexistence" => "Coexist",
         other => other,
     }
 }

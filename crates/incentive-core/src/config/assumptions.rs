@@ -184,7 +184,7 @@ impl Default for WorldAssumptions {
             harassment_harm: 3.0,
             comparison_cost: 0.1,
             regret_cost: 0.05,
-            time_cost: 0.03,
+            time_cost: 0.07,
             interruption_cost: 0.0,
             wrongful_sanction_cost: 0.5,
             learning_rate: 0.1,
@@ -212,7 +212,7 @@ impl Default for WorldAssumptions {
             ad_rate: 0.001,
             subscription_price: REFERENCE_SUBSCRIPTION_PRICE,
             subscription_hurdle: 0.5,
-            subscription_uptake: 0.1235,
+            subscription_uptake: 0.1475,
             subscription_elasticity: 1.0,
             ad_annoyance: 0.02,
             living_income: 0.025,
@@ -234,7 +234,7 @@ impl Default for WorldAssumptions {
             bot_strategy: BotStrategy::Adaptive,
             bot_brigading: 1.0,
             polarisation_backfire: 0.0,
-            exposure_contagion: 0.29,
+            exposure_contagion: 0.30,
         }
     }
 }

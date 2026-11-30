@@ -22,21 +22,19 @@ use runner::Runner;
 /// searches behind the Atlas never ran on (they search on seeds 1 and 2), so
 /// a design cannot pass the check by the luck of the seeds the search found
 /// it on. Two designs were chosen among the finds by full-size runs on these
-/// seeds, the `max-engagement` preset and Design 34 (headline claim H9); on
-/// seeds 17 to 48 they gave the same picture (docs/model.md, 13.7).
+/// seeds, the `max-engagement` and `coexistence` presets (headline claim H9);
+/// on seeds 33 to 48, which chose nothing, they gave the same picture
+/// (docs/model.md, 13.7).
 pub const CHECK_SEEDS: [u64; 8] = [9, 10, 11, 12, 13, 14, 15, 16];
 /// Seeds of a scenario's confirmation, as `incentive scenario` runs it.
 pub const CONFIRM_SEEDS: [u64; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 /// Days the compare table averages.
 pub const TABLE_DAYS: usize = 30;
 
-/// The default population: smaller in the browser, which runs slower.
-pub fn default_population() -> u32 {
-    if cfg!(target_arch = "wasm32") {
-        1_000
-    } else {
-        2_000
-    }
+/// The default population, the size the model's numbers are for, on the
+/// desktop and in the browser alike (lab #65).
+pub const fn default_population() -> u32 {
+    2_000
 }
 
 /// The top-level views.
@@ -190,10 +188,12 @@ pub const SUGGESTIONS: [Suggestion; 3] = [
         title: "Stop rewarding angry replies, trust good reporters",
         body: "Set the reply weight to 0, give the platform ten times the human reviewers, and weigh each \
             report by how often its reporter's earlier reports were upheld. Over a year the harm index falls \
-            by about half and the engagement index even rises, by about a tenth, because fewer people \
+            by about half and the engagement index even rises, by about a seventh, because fewer people \
             leave; try it again with churn, harassment exits and the reputation effect switched off, and it costs \
-            engagement instead. A strong see-less penalty would backfire here: bot farms mark the other side's \
-            popular posts. The harm cut survived every plausible world tried.",
+            engagement instead. A strong see-less penalty does not help here: bot farms mark the other side's \
+            popular posts, and with the reply weight at 0 it cuts toxic impressions further but drives people \
+            away, costing about a fifth of the engagement with no further cut in harm. The harm cut survived \
+            every plausible world tried.",
         apply: |d| {
             d.w_reply = 0.0;
             d.review_capacity = 10.0;
@@ -202,8 +202,8 @@ pub const SUGGESTIONS: [Suggestion; 3] = [
     },
     Suggestion {
         title: "Rank for quality and bridging",
-        body: "Load the Quality and bridging design. The harm index falls by about four fifths, and the \
-            engagement index by about a quarter. Watch the survey: after three months and after a year alike, \
+        body: "Load the Quality and bridging design. The harm index falls by more than four fifths, and the \
+            engagement index by a little over a fifth. Watch the survey: after three months and after a year alike, \
             the platform's own numbers say people are less happy than under the engagement ranking, while the \
             truth says they are better off throughout. The survey mixes wellbeing with recent pleasure and \
             habit, and the engagement ranking serves more of both. The harm cut survived every plausible world \
@@ -218,7 +218,7 @@ pub const SUGGESTIONS: [Suggestion; 3] = [
         title: "Make the classifier stricter",
         body: "Lower the classifier threshold to 0.3. Toxic impressions fall by more than nine tenths over \
             a year, and authors' evasion barely dents that. But wrongful removals rise from about 5 to \
-            about 61 a day, and the harm index, which counts them, falls by only about a quarter. This trade-off \
+            about 59 a day, and the harm index, which counts them, falls by only about a third. This trade-off \
             survived every plausible world tried.",
         apply: |d| d.classifier_threshold = 0.3,
     },
@@ -468,6 +468,18 @@ impl Default for Lab {
 }
 
 impl Lab {
+    /// The lab the browser starts with (lab #65): the default run, playing
+    /// at full speed from the first frame, so the page shows the model at
+    /// work as soon as it has loaded. The desktop app starts paused
+    /// ([`Lab::default`]).
+    pub fn browser_start() -> Self {
+        Self {
+            playing: true,
+            speed: Speed::Max,
+            ..Self::default()
+        }
+    }
+
     /// A lab on the given seed, population and length, paused on day 0 of
     /// the Sandbox with the default design.
     pub fn new(run: RunChoice) -> Self {
@@ -998,14 +1010,28 @@ mod tests {
     }
 
     #[test]
-    fn the_population_defaults_by_target() {
-        let expected = if cfg!(target_arch = "wasm32") {
-            1_000
-        } else {
-            2_000
-        };
-        assert_eq!(RunChoice::default().population, expected);
+    fn the_population_is_the_same_on_every_target() {
+        assert_eq!(default_population(), 2_000);
+        assert_eq!(RunChoice::default().population, 2_000);
         assert_eq!(RunChoice::default().days, 365);
+    }
+
+    /// The browser starts with the default run of 2,000 people, playing at
+    /// full speed on day 0 (lab #65); the desktop app starts paused, at five
+    /// days per second.
+    #[test]
+    fn the_browser_starts_playing_at_full_speed() {
+        let lab = Lab::browser_start();
+        assert_eq!(lab.run, RunChoice::default());
+        assert_eq!(lab.run.population, 2_000);
+        assert_eq!(lab.sandbox.runner.day(), 0);
+        assert!(lab.playing);
+        assert_eq!(lab.speed, Speed::Max);
+        assert_eq!(lab.tab, Tab::Sandbox);
+        let desktop = Lab::default();
+        assert!(!desktop.playing);
+        assert_eq!(desktop.speed, Speed::Five);
+        assert_eq!(desktop.run, lab.run);
     }
 
     #[test]
