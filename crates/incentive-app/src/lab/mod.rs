@@ -192,8 +192,8 @@ pub const SUGGESTIONS: [Suggestion; 3] = [
             leave; try it again with churn, harassment exits and the reputation effect switched off, and it costs \
             engagement instead. A strong see-less penalty does not help here: bot farms mark the other side's \
             popular posts, and with the reply weight at 0 it cuts toxic impressions further but drives people \
-            away, costing about a fifth of the engagement with no further cut in harm. The harm cut survived \
-            every plausible world tried.",
+            away, costing about a fifth of the engagement with no further cut in the harm index. The halving \
+            of the index survived every plausible world tried.",
         apply: |d| {
             d.w_reply = 0.0;
             d.review_capacity = 10.0;
@@ -206,8 +206,8 @@ pub const SUGGESTIONS: [Suggestion; 3] = [
             engagement index by a little over a fifth. Watch the survey: after three months and after a year alike, \
             the platform's own numbers say people are less happy than under the engagement ranking, while the \
             truth says they are better off throughout. The survey mixes wellbeing with recent pleasure and \
-            habit, and the engagement ranking serves more of both. The harm cut survived every plausible world \
-            tried; the survey's verdict rests on how much its answers mix in pleasure and habit.",
+            habit, and the engagement ranking serves more of both. The cut in the harm index survived every \
+            plausible world tried; the survey's verdict rests on how much its answers mix in pleasure and habit.",
         apply: |d| {
             *d = preset("quality-bridging")
                 .map(|p| p.design())

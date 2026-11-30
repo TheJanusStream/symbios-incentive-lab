@@ -87,7 +87,7 @@ const fn summary(label: &'static str, id: MetricId, effect: Effect, low: f32, hi
 const CLAIMS: [Fact; 8] = [
     Fact {
         id: "H1",
-        title: "A calmer feed cuts harm far more than engagement",
+        title: "A calmer feed cuts the harm index far more than engagement",
         reference: "docs/model.md 13.3, preset table over 365 days (row 20): harm index -80%, engagement \
             index -17%",
         variants: &[ER, QB],
@@ -160,7 +160,7 @@ const CLAIMS: [Fact; 8] = [
     },
     Fact {
         id: "H4",
-        title: "The engagement trap's solution cuts harm and keeps engagement",
+        title: "The engagement trap's solution cuts the harm index and keeps engagement",
         reference: "docs/model.md 13.3 (row 1): harm index -0.153, engagement index +10%",
         variants: &[
             ER,
@@ -263,7 +263,7 @@ const CLAIMS: [Fact; 8] = [
     Fact {
         id: "H9",
         title: "A design found by search keeps most of the most engaging design's engagement at a fraction \
-            of its harm, and beats the engagement ranking on both",
+            of its harm index, and beats the engagement ranking on both",
         reference: "docs/model.md 13.7; lab #59, default world on seeds 9 to 16: 0.84 of the most engaging \
             design's engagement index at 0.21 of its harm index, 1.40 times the engagement ranking's \
             engagement index at 0.26 of its harm index",
@@ -368,7 +368,7 @@ mod tests {
         assert_eq!(
             h9.title,
             "A design found by search keeps most of the most engaging design's engagement at a fraction \
-             of its harm, and beats the engagement ranking on both"
+             of its harm index, and beats the engagement ranking on both"
         );
         let mut base = Config::default();
         base.world.outrage_appeal = 2.0;

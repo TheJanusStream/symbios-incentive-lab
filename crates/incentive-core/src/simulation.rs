@@ -43,6 +43,10 @@ pub struct Simulation {
     history: Vec<DailyMetrics>,
     inspector: Inspector,
     scratch: FeedScratch,
+    /// The buffers of the same-user audit's shadow chronological feeds
+    /// (lab #73), apart from the served feeds' so the audit cannot touch
+    /// them; used only when `run.audit_chronological` is on.
+    audit_scratch: FeedScratch,
 }
 
 impl Simulation {
@@ -59,6 +63,7 @@ impl Simulation {
             history: Vec::new(),
             inspector,
             scratch: FeedScratch::default(),
+            audit_scratch: FeedScratch::default(),
         })
     }
 
@@ -111,7 +116,13 @@ impl Simulation {
         moderation::classify_new_posts(world, &ctx, first_new);
         moderation::decide_notes(world, &ctx, first_new);
         moderation::deliver_harassment(world, &ctx, first_new);
-        session::run_sessions(world, &ctx, &mut self.scratch, &mut self.inspector);
+        session::run_sessions(
+            world,
+            &ctx,
+            &mut self.scratch,
+            &mut self.audit_scratch,
+            &mut self.inspector,
+        );
         bots::boost(world, &ctx);
         moderation::community_notes(world, &ctx);
         moderation::human_review(world, &ctx);

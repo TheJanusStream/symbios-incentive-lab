@@ -67,6 +67,16 @@ pub struct RunSettings {
     /// At most one experiment runs at a time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feed_experiment: Option<FeedExperiment>,
+    /// A researcher's same-user audit (Milli et al.'s design, lab #73),
+    /// measurement only: each opener's day also gets a shadow chronological
+    /// feed, built by the chronological feed's own rules at the moment the
+    /// served feed is built, never shown, drawing no random number and
+    /// changing no state. Its first items, as many as the viewer saw that
+    /// day, are counted in the metrics `audit_chronological_item_count` and
+    /// `audit_chronological_outrage_count`, which have no value without it.
+    /// Off by default, and then left out of JSON.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub audit_chronological: bool,
 }
 
 /// Days of a deactivation experiment's break by default.
@@ -281,6 +291,7 @@ impl Default for RunSettings {
             deactivation: None,
             notifications_off: None,
             feed_experiment: None,
+            audit_chronological: false,
         }
     }
 }
@@ -595,6 +606,24 @@ mod tests {
         c.run.deactivation = Some(d);
         assert!(c.to_json_pretty().contains("\"ends_before_end\": 28"));
         assert_eq!(Config::from_json(&c.to_json_pretty()).ok(), Some(c));
+    }
+
+    /// The same-user audit (lab #73) is off by default and then absent
+    /// from JSON, so configurations without it serialize as before; on, it
+    /// is written out and read back, beside an experiment too.
+    #[test]
+    fn the_audit_is_off_by_default_and_left_out_of_json() {
+        let mut c = Config::default();
+        assert!(!c.run.audit_chronological);
+        assert!(!c.to_json_pretty().contains("audit_chronological"));
+        c.run.audit_chronological = true;
+        assert!(c.to_json_pretty().contains("\"audit_chronological\": true"));
+        assert_eq!(Config::from_json(&c.to_json_pretty()).ok(), Some(c.clone()));
+        c.run.days = 100;
+        c.run.feed_experiment = Some(FeedExperiment::default());
+        assert!(c.validate().is_ok());
+        let parsed = Config::from_json(r#"{"run": {"audit_chronological": true}}"#);
+        assert_eq!(parsed.ok().map(|c| c.run.audit_chronological), Some(true));
     }
 
     #[test]

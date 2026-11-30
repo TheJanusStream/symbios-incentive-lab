@@ -16,10 +16,11 @@ pub const FACTS: [(&str, &str); 7] = [
         "Engagement ranking amplifies divisive content that people do not value. Against a \
          chronological feed, the engagement ranking shows more outrage, and what it shows is \
          worth less to people on reflection. The extra outrage showed in nearly every world \
-         tried, but its size is the model's own: here the engagement ranking shows about eight \
-         and a half times the \
-         outrage of a chronological feed, where audits of real feeds found up to about twice as \
-         much.",
+         tried. Measured as audits of real feeds measured it, the same people's ranked feed \
+         against their chronological one, it shows about one and a half times the outrage, \
+         within what the audits found. Two whole platforms drift much further apart over half \
+         a year, to more than eight times, a comparison no study has made; and the model's \
+         feeds carry far more outrage than real ones.",
         "Milli et al. (2025), an audit of Twitter's ranking, PNAS Nexus",
     ),
     (
@@ -91,12 +92,13 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
     ),
     (
         "What does a calmer feed cost?",
-        "Ranking for quality and cross-group approval cuts harm by more than four fifths for a \
-         little over a fifth of the engagement. Authors learn to polish posts so they look better \
-         to the quality classifier than they are, but even where polish fools it most (world \
-         assumptions) the calm feed still saves more than four fifths of the harm. Find the \
-         designs in between. The harm cut survived every plausible world tried; the engagement it \
-         costs depends mostly on how fast habits form.",
+        "Ranking for quality and cross-group approval cuts the harm index by more than four \
+         fifths for a little over a fifth of the engagement: less toxicity, misinformation, \
+         polarisation and wrongful removals, with harassment about where it was. Authors learn to \
+         polish posts so they look better to the quality classifier than they are, but even where \
+         polish fools it most (world assumptions) the calm feed still cuts the harm index by more \
+         than three quarters. Find the designs in between. That cut survived every plausible world \
+         tried; the engagement it costs depends mostly on how fast habits form.",
     ),
     (
         "Do notifications do people any good?",

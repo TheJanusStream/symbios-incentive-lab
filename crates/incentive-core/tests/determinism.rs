@@ -48,6 +48,51 @@ fn identical_configurations_give_identical_histories() {
     }
 }
 
+/// The same-user audit (lab #73) is measurement only: on two seeds, with
+/// it on every metric of every day but its own two counts is bit for bit
+/// that of the same run with it off, the breakdowns too, and its counts
+/// have no value in the run without it.
+#[test]
+fn the_audit_changes_nothing_but_its_own_counts() {
+    let audit = [
+        MetricId::AuditChronologicalItemCount,
+        MetricId::AuditChronologicalOutrageCount,
+    ];
+    for seed in [1, 7] {
+        let mut config = small(seed);
+        config.run.days = 75;
+        let off = run(config.clone());
+        config.run.audit_chronological = true;
+        let on = run(config);
+        assert_eq!(on.len(), off.len());
+        for (a, b) in on.iter().zip(&off) {
+            for id in MetricId::all().filter(|id| !audit.contains(id)) {
+                assert_eq!(
+                    a.get(id).to_bits(),
+                    b.get(id).to_bits(),
+                    "seed {seed} day {} metric {} differs",
+                    a.day,
+                    id.info().key
+                );
+            }
+            let bits = |d: &DailyMetrics| -> Vec<u32> {
+                d.wellbeing_by_archetype
+                    .iter()
+                    .chain(&d.payout_share_by_style)
+                    .chain(&d.impression_share_by_style)
+                    .map(|v| v.to_bits())
+                    .collect()
+            };
+            assert_eq!(bits(a), bits(b), "breakdowns differ on day {}", a.day);
+            for id in audit {
+                assert!(b.get(id).is_nan(), "{} without the audit", id.info().key);
+                assert!(a.get(id) >= 0.0, "{} with the audit", id.info().key);
+            }
+            assert!(a.get(MetricId::AuditChronologicalItemCount) > 0.0);
+        }
+    }
+}
+
 #[test]
 fn different_seeds_give_different_histories() {
     let (a, b) = (run(small(1)), run(small(2)));

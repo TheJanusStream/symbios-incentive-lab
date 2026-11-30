@@ -56,6 +56,11 @@ pub(crate) enum Stream {
     /// The time of day of a user's sessions, per person and day; drawn only
     /// with community notes on.
     SessionClock = 28,
+    /// The shadow chronological feed of the same-user audit (lab #73), per
+    /// viewer and day, built only when `run.audit_chronological` asks for
+    /// it. That feed recommends nothing, so it draws nothing; a stream of
+    /// its own keeps even an accidental draw away from every other stream.
+    AuditChronological = 29,
 }
 
 /// SplitMix64 finaliser: a cheap bijective mixer with good avalanche.

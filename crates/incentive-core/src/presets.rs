@@ -127,9 +127,9 @@ pub(crate) fn max_engagement(d: &mut DesignLevers) {
 /// penalty never applies, and without community notes the notes penalty
 /// does not either; it pays creators nothing, so the follower threshold of
 /// payouts does not act). In the default world on seeds 9 to 16 it keeps
-/// 0.84 of the most engaging design's engagement at 0.16 of its harm
+/// 0.84 of the most engaging design's engagement at 0.16 of its harm index
 /// ([`max_engagement`]), and has 1.50 times the engagement ranking's
-/// engagement at 0.21 of its harm (round 6). Those are numbers after 365
+/// engagement at 0.21 of its harm index (round 6). Those are numbers after 365
 /// days: on seeds 1 to 16 the share of engagement is 0.76 after 180 days and
 /// 1.01 after 730, and its lead over the engagement ranking is people staying
 /// (1.01 times when nobody can leave; docs/validation.md, 4.5).
@@ -245,8 +245,9 @@ const PRESETS: [Preset; 9] = [
         id: "max-engagement",
         name: "Most engaging design found",
         description: "One of the most engaging designs that the lab's design-space searches have found. Two of \
-            the designs found are level at the top, within 2% of each other in engagement, and both do more harm \
-            than the engagement ranking; within 5% lie eleven designs that differ widely in harm. It weighs likes \
+            the designs found are level at the top, within 2% of each other in engagement, and both have a higher \
+            harm index than the engagement ranking, though less misinformation; within 5% lie eleven designs that \
+            differ widely in harm, none lower than the engagement ranking on every harm. It weighs likes \
             and time spent far above the engagement ranking, gives replies a third of their weight and shares less, \
             ignores how recent a post is, shows no recommended posts from strangers and pushes notifications at \
             full strength. Its toxicity filter acts on fewer posts, community notes are on, and a few more human \
@@ -254,10 +255,11 @@ const PRESETS: [Preset; 9] = [
             blocking works less. It pays half of its revenue to creators by engagement, from 11 followers on, and \
             shows under half the ad load. It comes from a search, not from any real platform, so it shows what \
             maximising engagement can look like in this model: about three quarters more engagement than the \
-            engagement ranking, with more harm, a higher toxic share and lower wellbeing for its users, and after \
-            paying creators it earns less than half as much. Another design the searches found (the preset called \
-            the coexistence design found) has about 85% of its engagement after a simulated year, at a sixth of \
-            its harm, and four times its revenue.",
+            engagement ranking, with a higher harm index (more toxicity, harassment and polarisation, though less \
+            misinformation and almost no wrongful removals) and lower wellbeing for its users, and after paying \
+            creators it earns less than half as much. Another design the searches found (the preset called the \
+            coexistence design found) has about 85% of its engagement after a simulated year, at a sixth of its \
+            harm index, lower on every harm but wrongful removals, and four times its revenue.",
         apply: max_engagement,
     },
     // The numbers in this description are measurements (round 6 of the
@@ -270,8 +272,9 @@ const PRESETS: [Preset; 9] = [
         id: "coexistence",
         name: "Coexistence design found",
         description: "A design that the lab's design-space searches found where engagement and harm are traded \
-            off, the most engaging of their designs with little harm. It weighs likes and time spent far above the \
-            engagement ranking, all but ignores replies and keeps shares about as they are; it adds a small bonus \
+            off, the most engaging of their designs with a low harm index. It weighs likes and time spent far \
+            above the engagement ranking, all but ignores replies and keeps shares about as they are; it adds a \
+            small bonus \
             for posts liked across the political divide, listens to people who ask to see less of an author and \
             shows few posts from strangers, a tenth of the feed's candidates instead of two fifths. It puts the \
             strongest prompt before every share, offers a daily time limit that about a third of its users take \
@@ -280,13 +283,15 @@ const PRESETS: [Preset; 9] = [
             act on reports, weighted mostly by each reporter's record, and one user in twenty gets a bridging feed \
             instead. It pays creators nothing and shows two thirds of the ad load. It comes from a search, not \
             from any real platform. After a simulated year with 2,000 people it has about 85% of the engagement \
-            of the most engaging design found, at a sixth of its harm, and half again the engagement ranking's \
-            engagement at about a fifth of its harm. Its lead over the engagement ranking comes almost entirely \
-            from more people staying on it. Of the engagement ranking, the most engaging design found and itself, \
+            of the most engaging design found, at a sixth of its harm index (lower on every harm but wrongful \
+            removals, which that design almost never makes), and half again the engagement ranking's engagement \
+            at about a fifth of its harm index, lower on all five harms. Its lead over the engagement ranking \
+            comes almost entirely from more people staying on it. Of the engagement ranking, the most engaging \
+            design found and itself, \
             it earns the most, about 21.6 a day against 11.6 and 5.2, three fifths of it from a subscription tier \
             while paying creators nothing: its ad revenue alone is below the engagement ranking's. Across wider \
-            ranges of assumptions it still does less harm than the most engaging design found in most worlds \
-            tried, but seldom less than half as much.",
+            ranges of assumptions it still has a lower harm index than the most engaging design found in most \
+            worlds tried, but seldom below half of it.",
         apply: coexistence_design,
     },
 ];

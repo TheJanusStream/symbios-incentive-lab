@@ -106,17 +106,18 @@ fn how_to_read(ui: &mut Ui) {
     ui.label(
         "Two designs the searches found are level at the top in engagement, within 2% of each \
          other. Re-run at full size on seeds no search or pick had used, both reach an \
-         engagement index of about 0.28, against 0.16 for the engagement ranking, and both do more \
-         harm (0.41 and 0.46, against 0.34). The preset Most engaging design found is the \
-         first of them. Within 5% of the top lie eleven designs that differ widely in harm: \
-         four do more harm than the engagement ranking, five do less and two about the same. \
+         engagement index of about 0.28, against 0.16 for the engagement ranking, and both have \
+         a higher harm index (0.41 and 0.46, against 0.34). The preset Most engaging design \
+         found is the first of them. Within 5% of the top lie eleven designs that differ widely \
+         in harm, and none is lower than the engagement ranking on every harm: all show less \
+         misinformation, but each raises at least one other harm, most often polarisation. \
          The preset Coexistence design found, from an earlier search, keeps about 85% of the \
-         top two's engagement at a sixth to a fifth of their harm, after a simulated year with \
-         2,000 people; its lead over the engagement ranking comes almost entirely from more \
-         people staying on it. Measured against the preset Most engaging design found, this \
-         held in 90% of the plausible worlds tried; across wider ranges of assumptions the \
-         coexistence design still did less harm than it in most worlds, but seldom less than \
-         half as much.",
+         top two's engagement at a sixth to a fifth of their harm index, after a simulated year \
+         with 2,000 people, and does less harm than the engagement ranking on every count; its \
+         lead comes almost entirely from more people staying on it. Measured against the preset \
+         Most engaging design found, this held in 90% of the plausible worlds tried; across \
+         wider ranges of assumptions the coexistence design still had a lower harm index than \
+         it in most worlds, but seldom below half of it.",
     );
     ui.label(
         RichText::new(

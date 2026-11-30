@@ -23,7 +23,7 @@ const SHORT_HORIZON: u32 = 90;
 const LONG_HORIZON: u32 = 365;
 
 /// The rows of the preset tables, with their labels in section 13.3.
-const PRESET_ROWS: [(MetricId, &str); 22] = [
+const PRESET_ROWS: [(MetricId, &str); 23] = [
     (MetricId::EngagementIndex, "Engagement index (O)"),
     (MetricId::HarmIndex, "Harm index"),
     (
@@ -44,6 +44,7 @@ const PRESET_ROWS: [(MetricId, &str); 22] = [
     (MetricId::OutrageShare, "Outrage impressions"),
     (MetricId::MisinformationShare, "Misinformation impr."),
     (MetricId::HarassmentPer1000, "Harassment per 1,000"),
+    (MetricId::WrongfulPer1000, "Wrongful sanctions per 1,000"),
     (MetricId::PostShareOutrage, "Outrage posts"),
     (MetricId::WellbeingEverUsers, "Wellbeing, ever-users"),
     (MetricId::SurveySatisfaction, "Survey (O)"),

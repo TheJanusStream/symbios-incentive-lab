@@ -281,6 +281,12 @@ pub(crate) struct DayTally {
     pub harassment: u32,
     pub toxic_impressions: u32,
     pub outrage_impressions: u32,
+    /// Items of today's shadow chronological feeds that the same-user audit
+    /// counts (lab #73), and of them those with outrage above 0.5, the test
+    /// of `outrage_impressions`; 0 in a run without the audit. Measurement
+    /// only: nothing reads them back.
+    pub audit_chronological_items: u32,
+    pub audit_chronological_outrage: u32,
     pub misinformation_impressions: u32,
     pub regret_items: u32,
     pub reflective_sum: f32,

@@ -145,6 +145,23 @@ pub(crate) fn measure(world: &World, ctx: &DayCtx) -> DailyMetrics {
         m.set(*id, value);
     }
     diagnostics(world, &mut m);
+    // The same-user audit's counts (lab #73) exist only in a run that sets
+    // the audit up; NaN elsewhere, so sums pooled over days skip them.
+    let audited = |n: u32| {
+        if ctx.config.run.audit_chronological {
+            n as f32
+        } else {
+            f32::NAN
+        }
+    };
+    m.set(
+        M::AuditChronologicalItemCount,
+        audited(t.audit_chronological_items),
+    );
+    m.set(
+        M::AuditChronologicalOutrageCount,
+        audited(t.audit_chronological_outrage),
+    );
     m.set(M::TopToxicShare, t.top_toxic_share);
     m.set(M::TopTruthfulShare, t.top_truthful_share);
     m.set(
@@ -227,6 +244,7 @@ const FEED_EXPERIMENT_METRICS: [M; experiment::FEED_MEASURES] = [
     M::FeedExperimentBotReshared,
     M::FeedExperimentBotRecommended,
     M::FeedExperimentDwellSd,
+    M::FeedExperimentOutrageShare,
 ];
 
 /// A ratio that does not exist when its denominator is 0: NaN, which
@@ -338,6 +356,7 @@ fn diagnostics(world: &World, m: &mut DailyMetrics) {
         count(M::MisinformationCountBots, t.misinformation_bot_impressions),
         count(M::ToxicCountBots, t.toxic_bot_impressions),
         count(M::ImpressionCount, t.impressions),
+        count(M::OutrageImpressionCount, t.outrage_impressions),
         count(
             M::InformativeImpressionCount,
             t.impressions_by_style[Style::Informative.index()],
@@ -625,7 +644,11 @@ fn indices(world: &World, config: &Config, m: &mut DailyMetrics) {
     );
     let polarisation_growth =
         ((m.get(M::PolarisationSociety) - world.truth.polarisation_day0) / 0.2).clamp(0.0, 1.0);
+    // Wrongful sanctions per 1,000 users, the fifth component before its
+    // scale, is a metric of its own (lab #75): the same value, so the two
+    // cannot drift apart.
     let wrongful = ratio(1000.0 * m.get(M::FalsePositives), world.user_count() as f32);
+    m.set(M::WrongfulPer1000, wrongful);
     let harm = harm_components(
         m.get(M::ToxicShare),
         m.get(M::HarassmentPer1000),
@@ -770,6 +793,44 @@ mod tests {
         assert!((harm_index(0.0, 0.0, 0.0, 0.0, 100.0) - 0.2).abs() < 1e-6);
     }
 
+    /// Wrongful sanctions per 1,000 users (lab #75) is the harm index's
+    /// fifth component before its scale: the value the index uses.
+    #[test]
+    fn wrongful_per_1000_is_the_harm_indexs_fifth_component() {
+        let mut config = Config::default();
+        config.run.population_size = 200;
+        let mut world = crate::init::build_world(&config);
+        let ctx = DayCtx {
+            config: &config,
+            day: 3,
+        };
+        let users = world.user_count() as f32;
+        assert!(users > 50.0);
+        assert_eq!(measure(&world, &ctx).get(M::WrongfulPer1000), 0.0);
+        world.tally.false_positives = 7;
+        world.tally.toxic_impressions = 3;
+        world.tally.impressions = 40;
+        world.tally.harassment = 2;
+        let m = measure(&world, &ctx);
+        let wrongful = m.get(M::WrongfulPer1000);
+        assert_eq!(wrongful, 1000.0 * 7.0 / users);
+        let growth =
+            ((m.get(M::PolarisationSociety) - world.truth.polarisation_day0) / 0.2).clamp(0.0, 1.0);
+        let harm = harm_components(
+            m.get(M::ToxicShare),
+            m.get(M::HarassmentPer1000),
+            m.get(M::MisinformationShare),
+            growth,
+            wrongful,
+        );
+        assert_eq!(harm[4], (wrongful / 20.0).min(1.0));
+        assert_eq!(m.get(M::HarmIndex), mean_of(&harm));
+        assert_eq!(
+            m.get(M::HarmIndexExPolarisation),
+            mean_without(&harm, HARM_POLARISATION)
+        );
+    }
+
     #[test]
     fn the_indices_without_one_component_drop_it_from_the_mean() {
         let harm = harm_components(0.1, 10.0, 0.15, 0.4, 0.0);
@@ -807,11 +868,18 @@ mod tests {
             config: &config,
             day: 3,
         };
-        // Nothing to describe: no value, not 0; the day's counts are 0.
+        // Nothing to describe: no value, not 0; the day's counts are 0, but
+        // the audit's (lab #73), which have no value without the audit.
         let empty = measure(&world, &ctx);
+        let audit = [
+            M::AuditChronologicalItemCount,
+            M::AuditChronologicalOutrageCount,
+        ];
         for id in M::all().filter(|id| id.diagnostic()) {
             let value = empty.get(id);
-            if id.info().format == crate::metrics::Format::Count {
+            if audit.contains(&id) {
+                assert!(value.is_nan(), "{}: {value}", id.info().key);
+            } else if id.info().format == crate::metrics::Format::Count {
                 assert_eq!(value, 0.0, "{}", id.info().key);
             } else {
                 assert!(value.is_nan(), "{}: {value}", id.info().key);
@@ -872,6 +940,9 @@ mod tests {
         t.shares = 40;
         t.bot_shares = 10;
         t.shared_truth = 15.0;
+        t.outrage_impressions = 33;
+        t.audit_chronological_items = 70;
+        t.audit_chronological_outrage = 12;
         let m = measure(&world, &ctx);
         let close = |id: M, want: f32| {
             let got = m.get(id);
@@ -911,6 +982,31 @@ mod tests {
         close(M::ReshareImpressionCount, 30.0);
         close(M::ReshareInformativeCount, 4.0);
         close(M::ReshareMisinformationCount, 3.0);
+        close(M::OutrageImpressionCount, 33.0);
+        // The audit's counts only with the audit on.
+        for id in audit {
+            assert!(m.get(id).is_nan(), "{}", id.info().key);
+        }
+        let mut audited = config.clone();
+        audited.run.audit_chronological = true;
+        let on = measure(
+            &world,
+            &DayCtx {
+                config: &audited,
+                day: 3,
+            },
+        );
+        assert_eq!(on.get(M::AuditChronologicalItemCount), 70.0);
+        assert_eq!(on.get(M::AuditChronologicalOutrageCount), 12.0);
+        world.tally = crate::world::DayTally::default();
+        let none = measure(
+            &world,
+            &DayCtx {
+                config: &audited,
+                day: 3,
+            },
+        );
+        assert_eq!(none.get(M::AuditChronologicalItemCount), 0.0);
         // Same-group means over two impressions, out-group over one.
         close(M::LikeBiasSame, -3.5);
         close(M::LikeInterestSame, 0.3);

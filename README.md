@@ -60,8 +60,8 @@ cp index.html dist/
 The population starts at 2,000 people, natively and in the browser, and can be changed. The native app starts paused
 at 5 days per second; the browser starts playing at full speed as soon as the page has loaded. The simulation advances
 within a time budget of about 10 ms per frame, so the window stays responsive at any speed. The documented findings
-are stated for 2,000 people and 365 days, and some depend on the size: of the 50 required checks of the three
-batteries four change verdict between 1,000, 2,000 and 4,000 people. Fact 2's rise and fact 3's misinformation ratio
+are stated for 2,000 people and 365 days, and some depend on the size: of the 50 required checks that round 6 ran at
+three sizes four change verdict between 1,000, 2,000 and 4,000 people. Fact 2's rise and fact 3's misinformation ratio
 are undecided at 1,000 and 2,000 people and pass at 4,000, V4 is undecided at 2,000 only and V5's partisan half at
 4,000 only (docs/model.md, section 13.3).
 
@@ -194,6 +194,16 @@ deactivation experiment, on 16 seeds) and `--set path=value` checks them in anot
 target/release/incentive facts --seeds 8
 target/release/incentive facts --fact deactivation --seeds 16
 ```
+
+The battery prints 18 checks: 15 required, 1 known limit (fact 3's polarisation in the field's design) and 2 reported
+(fact 1's ratio between two whole worlds and fact 3's comparison at day 90). On 16 seeds 13 required checks pass, 2
+are undecided (fact 2's rise and fact 3's misinformation ratio) and none fails. Fact 1's size agrees with the field
+when it is measured in the field's own designs: the engagement ranking shows 1.44 times the Outrage share of the same
+viewers' chronological feed (Milli et al.'s audit) and 1.67 times in a switch of a fifth of the users (Guess et al.),
+both inside the field's 1.0 to 1.8. Between two whole worlds after half a year the ratio is 8.74, which no field study
+measured: about 1.44 from the ranking and about six-fold from what the two worlds' authors write and who stays. The
+absolute level of Outrage in the model's feeds is far above the field's, one of the model's limits (docs/validation.md,
+section 3.1).
 
 Check the model out of sample with `validate`: ten literature findings, V1 to V10, that calibration never used,
 registered with bands fixed before the model was run on them (lab #31; the battery is
@@ -421,25 +431,29 @@ search does not start from an earlier atlas's finds. The findings are in section
 Three qualifications belong beside their numbers:
 
 - `max-engagement` is the most engaging design of the current atlas, picked by full-size runs on seeds 9 to 16: an
-  engagement index of 0.285, 1.79 times the engagement ranking's, with more harm (0.441 against 0.345). Two designs
-  are level at the top, within 2% of each other in engagement: the preset and the one it replaced (the previous
-  atlas's front design 64), and both do more harm than the engagement ranking. Within 5% of the top lie eleven
-  designs with harm from 0.23 to 0.44; on seeds 33 to 48, which chose nothing, four of them do more harm than the
-  engagement ranking, five less and two are level. So "the most engaging design does more harm" is true of the two
-  at the top and not of the wider set. No rule picks one design for a headline number.
-- Coexistence (headline claim H9). On seeds 33 to 48, which chose nothing, the `coexistence` preset ("Coexistence
-  design found") keeps about 85% of the `max-engagement` preset's engagement at a sixth of its harm (per-seed ratios
-  0.847 and 0.166), with 1.49 times the engagement ranking's engagement at about a fifth of its harm (0.223); against
-  the eleven designs within 5% of the top it has 85% of the highest engagement and at most 32% of any one's harm. No
-  front design of the current atlas has at least its engagement and at most its harm. That is after one simulated
-  year: on seeds 1 to 16 its share of the preset's engagement is 83% after a year, 76% after 180 days and 101%
-  after 730 days. Its lead over the engagement ranking comes almost entirely from more people staying on it: when
-  nobody can leave, the lead is 1% instead of 47%, and the coexistence preset then has 68% of the preset's
-  engagement, below H9's bound of 75%. H9 is an in-sample claim whose bands were fixed with the default world's
-  values known. In round 6's sampled worlds it holds in 90% of jittered and 90% of plausible worlds, and in 21% of
-  the non-degenerate worlds on the revised ranges. Over those 189 non-degenerate worlds the coexistence preset has
-  less harm than the `max-engagement` preset in 98%, at most half its harm in 25%, and is ahead of the engagement
-  ranking in engagement in 86% and in harm in 92% (docs/validation.md, 6.7).
+  engagement index of 0.285, 1.79 times the engagement ranking's, with a higher harm index (0.441 against 0.345). Two
+  designs are level at the top, within 2% of each other in engagement: the preset and the one it replaced (the
+  previous atlas's front design 64), and both have a higher harm index than the engagement ranking. Within 5% of the
+  top lie eleven designs with harm indices from 0.23 to 0.44. Harm claims are made per component (docs/model.md, 9.3):
+  on seeds 33 to 48, which chose nothing, none of the eleven is lower than the engagement ranking on every harm. All
+  eleven show less misinformation, nine a lower toxic share and ten more polarisation, and every one raises at least
+  one harm; the preset itself has more toxicity, harassment and polarisation and less misinformation and almost no
+  wrongful sanctions. No rule picks one design for a headline number.
+- Coexistence (headline claim H9). On seeds 33 to 48, which chose nothing, the `coexistence` preset ("Coexistence design
+  found") keeps about 85% of the `max-engagement` preset's engagement at a sixth of its harm index (per-seed
+  ratios 0.847 and 0.166), with 1.49 times the engagement ranking's engagement at about a fifth of its harm index
+  (0.223); against the eleven designs within 5% of the top it has 85% of the highest engagement and at most 32% of any
+  one's harm index. By component it does less harm than the engagement ranking on all five; against the `max-engagement`
+  preset it is lower on four, with about eight times that preset's small number of wrongful sanctions. No front design
+  of the current atlas has at least its engagement and at most its harm index. That is after one simulated year: on
+  seeds 1 to 16 its share of the preset's engagement is 83% after a year, 76% after 180 days and 101% after 730 days.
+  Its lead over the engagement ranking comes almost entirely from more people staying on it: when nobody can leave, the
+  lead is 1% instead of 47%, and the coexistence preset then has 68% of the preset's engagement, below H9's bound of
+  75%. H9 is an in-sample claim whose bands were fixed with the default world's values known. In round 6's sampled
+  worlds it holds in 90% of jittered and 90% of plausible worlds, and in 21% of the non-degenerate worlds on the revised
+  ranges. Over those 189 non-degenerate worlds the coexistence preset has a lower harm index than the `max-engagement`
+  preset in 98%, at most half of it in 25%, and is ahead of the engagement ranking in engagement in 86% and on the harm
+  index in 92% (docs/validation.md, 6.7).
 - Revenue (seeds 9 to 16). The coexistence preset earns 21.85 a day, 3.85 times the `max-engagement` preset's net
   5.67, but the preset pays half of its revenue (5.67 of 11.34) to creators, while the coexistence preset pays
   nothing and earns 63% of its revenue from its subscription tier. With the preset's payout at 0 the ratio is 1.63;

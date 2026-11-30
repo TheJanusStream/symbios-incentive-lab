@@ -1,7 +1,7 @@
 //! The stylized facts of docs/model.md, section 15, on small paired runs. The
 //! command-line runner's `facts` command runs the same checks at full size.
 
-use incentive_core::{FactRun, facts};
+use incentive_core::{Fact, FactRun, facts};
 
 /// Individuals per run at the test size.
 const TEST_POPULATION: u32 = 600;
@@ -14,6 +14,10 @@ fn check(id: &str, days: u32) {
 
 fn check_sized(id: &str, population: u32, days: u32) {
     let fact = facts().iter().find(|f| f.id == id).expect("known fact");
+    check_fact(fact, population, days);
+}
+
+fn check_fact(fact: &Fact, population: u32, days: u32) {
     let run = FactRun {
         seeds: (1..=4).collect(),
         population,
@@ -35,9 +39,25 @@ fn check_sized(id: &str, population: u32, days: u32) {
     }
 }
 
+/// Fact 1's last two checks, its size in the field's designs (lab #73), are
+/// declared post hoc and read once, by the registered full-size run; no
+/// other run reads them. So the test judges the first three checks on the
+/// first two variants alone, which they read, as before lab #73: the
+/// engagement ranking (with the audit on, which changes none of its
+/// metrics) against the chronological feed.
 #[test]
 fn engagement_ranking_amplifies_divisive_content() {
-    check("amplification", 120);
+    let fact = facts()
+        .iter()
+        .find(|f| f.id == "amplification")
+        .expect("known fact");
+    assert_eq!((fact.variants.len(), fact.checks.len()), (4, 5));
+    let before_lab_73 = Fact {
+        variants: &fact.variants[..2],
+        checks: &fact.checks[..3],
+        ..*fact
+    };
+    check_fact(&before_lab_73, TEST_POPULATION, 120);
 }
 
 /// Both checks of the learning fact are judged against a band from 0.01

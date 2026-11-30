@@ -608,6 +608,14 @@ const CHRONOLOGICAL: Variant = Variant {
     label: "chronological",
     apply: |c| c.design.chronological = true,
 };
+/// The engagement ranking with the same-user audit of lab #73 on: each
+/// opener's day also gets a shadow chronological feed, counted and never
+/// shown. Measurement only, so every metric but the audit's own counts is
+/// that of [`ENGAGEMENT`] on the same seed.
+const ENGAGEMENT_AUDITED: Variant = Variant {
+    label: "engagement ranking, with a shadow chronological feed counted (measurement only)",
+    apply: |c| c.run.audit_chronological = true,
+};
 /// Days of fact 3's holdback, Guess et al. (2023)'s three months.
 pub(crate) const CHRONOLOGICAL_HOLDBACK_DAYS: u32 = 90;
 
@@ -689,15 +697,20 @@ const FACTS: [Fact; 7] = [
         id: "amplification",
         title: "Engagement ranking amplifies divisive content that users do not value",
         reference: "Milli et al. (2025)",
-        variants: &[ENGAGEMENT, CHRONOLOGICAL],
+        // Variant 0 is the engagement ranking with the same-user audit on
+        // (lab #73), measurement only, so the checks that read it read the
+        // engagement ranking's values; variants 2 and 3 are fact 3's switch
+        // on the integrity preset, real and placebo.
+        variants: &[
+            ENGAGEMENT_AUDITED,
+            CHRONOLOGICAL,
+            INTEGRITY_HOLDBACK,
+            INTEGRITY_HOLDBACK_PLACEBO,
+        ],
         checks: &[
             // Re-derived from the field (lab #68): the field agrees on the
             // direction, so that is the required check, with a band open
             // above, while its sizes vary with the platform and the measure.
-            // The size is a ratio of the outrage shares, set against the
-            // ratios the field reports (engagement ranking over
-            // chronological, from 1.0 to 1.8); the model's ratio lies far
-            // above them, so it is a known limit.
             check(
                 "more outrage impressions than chronological",
                 Measure::Window(MetricId::OutrageShare, 0.5, 1.0),
@@ -707,8 +720,17 @@ const FACTS: [Fact; 7] = [
                     high: Bound::OPEN_END,
                 },
             ),
+            // The size as a ratio of the outrage shares of two whole worlds,
+            // everyone on the engagement ranking over everyone on the
+            // chronological feed, after half a year of adaptation in each,
+            // shown beside the ratios the field reports (engagement ranking
+            // over chronological, from 1.0 to 1.8). A known limit after lab
+            // #68, it is a reported row since lab #73, decided on design
+            // grounds: no field study measured whole worlds. The field's
+            // designs are the last two checks.
             check(
-                "outrage impressions, engagement ranking / chronological, against the field's ratios",
+                "outrage impressions, engagement ranking / chronological, whole worlds (reported: no \
+                field study measured whole worlds)",
                 Measure::Window(MetricId::OutrageShare, 0.5, 1.0),
                 Judge::Band {
                     effect: Effect::Ratio { a: 0, b: 1 },
@@ -716,7 +738,7 @@ const FACTS: [Fact; 7] = [
                     high: 1.8,
                 },
             )
-            .as_known_limit(),
+            .as_reported_only(),
             check(
                 "lower reflective value per impression than chronological",
                 Measure::Window(MetricId::ReflectivePerImpression, 0.5, 1.0),
@@ -724,6 +746,49 @@ const FACTS: [Fact; 7] = [
                     effect: Effect::Difference { a: 1, b: 0 },
                     low: 0.05,
                     high: 0.4,
+                },
+            ),
+            // Fact 1's size in the field's designs (lab #73), both declared
+            // post hoc (the whole-world ratio was known, these were not) and
+            // last in the list, so the other checks keep their numbers; the
+            // band is the field's ratios, Milli et al.'s own 1.19 to 1.41
+            // inside. Milli et al.'s same-user audit: in the engagement
+            // ranking's world, the Outrage share of the served impressions
+            // over that of the counted shadow chronological items, each
+            // pooled over the summary window, per seed; the effect is the
+            // mean over the seeds, a ratio, so its neutral is 1.
+            check(
+                "Outrage share, served / shadow chronological feed of the same users at the same \
+                moment (Milli et al.'s audit design)",
+                Measure::Pooled {
+                    num: MetricId::OutrageImpressionCount,
+                    den: MetricId::ImpressionCount,
+                    over: Some((
+                        MetricId::AuditChronologicalOutrageCount,
+                        MetricId::AuditChronologicalItemCount,
+                    )),
+                },
+                Judge::Band {
+                    effect: Effect::Mean { a: 0 },
+                    low: 1.0,
+                    high: 1.8,
+                },
+            )
+            .with_neutral(1.0),
+            // Guess et al.'s switch: fact 3's holdback on the integrity
+            // preset, a fifth of the regular users on the chronological feed
+            // for the last 90 days; the Outrage share of the treated's
+            // impressions, ranked with integrity (the placebo) over
+            // chronological (the real run), on the last day as fact 3's
+            // exposure checks read theirs.
+            check(
+                "Outrage share of the treated's impressions, last 90 days, ranked with integrity / \
+                chronological (Guess et al.'s switch design)",
+                Measure::Last(MetricId::FeedExperimentOutrageShare),
+                Judge::Band {
+                    effect: Effect::Ratio { a: 3, b: 2 },
+                    low: 1.0,
+                    high: 1.8,
                 },
             ),
         ],
@@ -1270,19 +1335,47 @@ mod tests {
     }
 
     /// Facts 1 and 3 as lab #68 re-derived them from the field: fact 1's
-    /// direction required and its size a known limit, fact 3's polarisation
-    /// in the field's design and unit a known limit (the owner's decision
-    /// after lab #70) and the day-90 comparison of separate platforms
-    /// reported only.
+    /// direction required and, since lab #73, its whole-world size reported
+    /// only and its size in the field's two designs required, last in its
+    /// list; fact 3's polarisation in the field's design and unit a known
+    /// limit (the owner's decision after lab #70) and the day-90 comparison
+    /// of separate platforms reported only.
     #[test]
     fn facts_one_and_three_follow_the_field() {
         let fact = |id: &str| facts().iter().find(|f| f.id == id).expect("a fact");
         let amplification = fact("amplification");
-        assert_eq!(amplification.checks.len(), 3);
-        let (direction, size, reflective) = (
+        // Variant 0 is the engagement ranking with the audit on, nothing
+        // else changed; 1 the chronological feed; 2 and 3 fact 3's switch.
+        let labels: Vec<&str> = amplification.variants.iter().map(|v| v.label).collect();
+        let chronological = fact("chronological-feed");
+        assert_eq!(
+            labels[1..],
+            [
+                chronological.variants[1].label,
+                chronological.variants[2].label,
+                chronological.variants[3].label,
+            ]
+        );
+        let run = FactRun {
+            seeds: vec![1],
+            population: 300,
+            days: 120,
+        };
+        let configs = amplification.configs(&run, 1);
+        let plain = chronological.configs(&run, 1);
+        assert!(configs[0].run.audit_chronological);
+        assert!(configs[1..].iter().all(|c| !c.run.audit_chronological));
+        let mut unaudited = configs[0].clone();
+        unaudited.run.audit_chronological = false;
+        assert_eq!(unaudited, plain[0], "the engagement ranking otherwise");
+        assert_eq!(configs[1..], plain[1..4]);
+        assert_eq!(amplification.checks.len(), 5);
+        let (direction, size, reflective, audit, switch) = (
             &amplification.checks[0],
             &amplification.checks[1],
             &amplification.checks[2],
+            &amplification.checks[3],
+            &amplification.checks[4],
         );
         assert_eq!(
             direction.label,
@@ -1294,7 +1387,7 @@ mod tests {
             Judge::Band { effect: Effect::Difference { a: 0, b: 1 }, low, high }
                 if low == 0.0 && high >= Bound::OPEN_END
         ));
-        assert!(size.known_limit && !size.reported_only && !size.required());
+        assert!(size.reported_only && !size.known_limit && !size.required());
         assert!(matches!(
             size.judge,
             Judge::Band { effect: Effect::Ratio { a: 0, b: 1 }, low, high }
@@ -1307,7 +1400,40 @@ mod tests {
             ));
         }
         assert!(reflective.required());
-        let chronological = fact("chronological-feed");
+        // Milli et al.'s audit: served over shadow Outrage shares, pooled,
+        // the mean over the seeds of variant 0; Guess et al.'s switch: the
+        // treated's Outrage share, placebo over real.
+        assert!(audit.required() && switch.required());
+        assert!(matches!(
+            audit.measure,
+            Measure::Pooled {
+                num: MetricId::OutrageImpressionCount,
+                den: MetricId::ImpressionCount,
+                over: Some((
+                    MetricId::AuditChronologicalOutrageCount,
+                    MetricId::AuditChronologicalItemCount
+                )),
+            }
+        ));
+        assert!(matches!(
+            audit.judge,
+            Judge::Band { effect: Effect::Mean { a: 0 }, low, high } if low == 1.0 && high == 1.8
+        ));
+        assert_eq!(audit.neutral, Some(1.0));
+        assert!(matches!(
+            switch.measure,
+            Measure::Last(MetricId::FeedExperimentOutrageShare)
+        ));
+        assert!(matches!(
+            switch.judge,
+            Judge::Band { effect: Effect::Ratio { a: 3, b: 2 }, low, high }
+                if low == 1.0 && high == 1.8
+        ));
+        assert!(audit.label.contains("Milli") && switch.label.contains("Guess"));
+        assert_eq!(
+            amplification.checks.iter().filter(|c| c.required()).count(),
+            4
+        );
         assert_eq!(chronological.checks.len(), 5);
         let polarisation = &chronological.checks[1];
         assert!(

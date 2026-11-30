@@ -84,6 +84,8 @@ struct Exposure {
     toxic: u32,
     misinformation: u32,
     same_group: u32,
+    /// Of the impressions, those with outrage above 0.5 (lab #73).
+    outrage: u32,
     /// Of the impressions, those a hide-flagged experiment's threshold
     /// flags (its dose; counted in a placebo run too).
     flagged: u32,
@@ -113,6 +115,7 @@ impl Exposure {
         self.impressions += today.items;
         self.toxic += today.toxic_items;
         self.misinformation += today.misinformation_items;
+        self.outrage += today.outrage_items;
         self.same_group += today.same_group_items;
         self.flagged += today.flagged_items;
         self.partisan_half += today.partisan_half_items;
@@ -855,7 +858,7 @@ pub(crate) fn notifications_off_sds(world: &World, ctx: &DayCtx) -> [f32; 3] {
 }
 
 /// Number of a feed experiment's measures.
-pub(crate) const FEED_MEASURES: usize = 36;
+pub(crate) const FEED_MEASURES: usize = 37;
 
 /// A feed experiment's measures on the run's last day, over the
 /// experiment's days, for everyone assigned to the treated group, leavers
@@ -897,7 +900,12 @@ pub(crate) const FEED_MEASURES: usize = 36;
 ///   baseline: the scale of the group's time change in standard deviations,
 ///   the unit the field reports it in (lab #62). A real run and its placebo
 ///   share it, since they are identical until the first day and assign the
-///   same people.
+///   same people;
+/// - the Outrage share of their impressions (posts with outrage above 0.5,
+///   the test of the metric `outrage_share`), pooled over the group's
+///   impressions as the toxic share is: Guess et al.'s switch design for
+///   fact 1's size (lab #73), appended last so every other measure keeps its
+///   place.
 ///
 /// In that order. The paired comparison of a real run and its placebo is
 /// the experiment's effect on the same people. Each NaN on every other day,
@@ -919,6 +927,7 @@ pub(crate) fn feed_measures(world: &World, ctx: &DayCtx) -> [f32; FEED_MEASURES]
         total.impressions += x.impressions;
         total.toxic += x.toxic;
         total.misinformation += x.misinformation;
+        total.outrage += x.outrage;
         total.same_group += x.same_group;
         total.flagged += x.flagged;
         total.posts += x.posts;
@@ -1051,6 +1060,7 @@ pub(crate) fn feed_measures(world: &World, ctx: &DayCtx) -> [f32; FEED_MEASURES]
         per_viewer_day(sources.bot_reshared),
         per_viewer_day(sources.bot_recommended),
         sds(e.assigned_sd(|p| p.base_dwell)),
+        share(f64::from(total.outrage), total.impressions),
     ]
 }
 
@@ -1690,6 +1700,7 @@ mod tests {
         MetricId::FeedExperimentBotReshared,
         MetricId::FeedExperimentBotRecommended,
         MetricId::FeedExperimentDwellSd,
+        MetricId::FeedExperimentOutrageShare,
     ];
 
     #[test]
@@ -1784,6 +1795,46 @@ mod tests {
         }
         for id in FEED_IDS {
             assert!(plain.iter().all(|d| d.get(id).is_nan()), "{id:?}");
+        }
+    }
+
+    /// The treated's Outrage share (lab #73) exists on the last day only,
+    /// lies in [0, 1], and is their Outrage impressions over all their
+    /// impressions over the experiment's days, counted directly day by day
+    /// from the people's own days, in a real run and its placebo.
+    #[test]
+    fn the_treated_outrage_share_is_their_outrage_impressions_over_all() {
+        for (kind, placebo) in [(CHRONO, false), (CHRONO, true), (PENALTY, false)] {
+            let mut sim = Simulation::new(feed_config(kind, 0.5, placebo)).expect("valid");
+            let (mut outrage, mut items) = (0u64, 0u64);
+            while let Some(day) = sim.step() {
+                let world = sim.world();
+                let Some(e) = world.truth.experiment.as_ref() else {
+                    continue;
+                };
+                if day.day < e.first_day {
+                    continue;
+                }
+                for (i, _) in e.assigned() {
+                    let today = &world.people[i].state.today;
+                    outrage += u64::from(today.outrage_items);
+                    items += u64::from(today.items);
+                }
+            }
+            let (last, rest) = sim.history().split_last().expect("days");
+            let id = MetricId::FeedExperimentOutrageShare;
+            assert!(rest.iter().all(|d| d.get(id).is_nan()), "{kind:?}");
+            let share = last.get(id);
+            assert!(
+                items > 1_000 && outrage > 0,
+                "{items} items, {outrage} Outrage"
+            );
+            assert!((0.0..=1.0).contains(&share), "{share}");
+            let direct = outrage as f64 / items as f64;
+            assert!(
+                (f64::from(share) - direct).abs() < 1e-6,
+                "{kind:?} placebo {placebo}: {share} against {direct}"
+            );
         }
     }
 
@@ -2061,9 +2112,10 @@ mod tests {
         let e = world.truth.experiment.as_mut().expect("started");
         // Over the 10 days each assigned person but the first spends 20
         // units of time, takes 30 actions, sees 40 items (4 toxic, 2
-        // misinformation, 10 by their own group), writes 2 posts of summed
-        // toxicity 0.6 and shares 4 posts of summed truth 2; the first left
-        // and did nothing. Everyone else did something else entirely.
+        // misinformation, 10 by their own group, 3 Outrage), writes 2 posts
+        // of summed toxicity 0.6 and shares 4 posts of summed truth 2; the
+        // first left and did nothing. Everyone else did something else
+        // entirely.
         let mut first = true;
         let mut assigned = 0.0;
         for i in 0..e.participants.len() {
@@ -2076,6 +2128,7 @@ mod tests {
                     actions: 99,
                     impressions: 10,
                     toxic: 10,
+                    outrage: 10,
                     ..Exposure::default()
                 }
             } else if first {
@@ -2091,6 +2144,7 @@ mod tests {
                     toxic: 4,
                     misinformation: 2,
                     same_group: 10,
+                    outrage: 3,
                     flagged: 0,
                     partisan_half: 20,
                     extreme: 6,
@@ -2167,6 +2221,8 @@ mod tests {
             .sqrt();
         assert!(base_sd > 1.0 && base_sd < 2.0, "{base_sd}");
         expected.push(base_sd);
+        // The Outrage share, pooled: 3 of every 40 items (lab #73).
+        expected.push(0.075);
         assert_eq!(expected.len(), FEED_MEASURES);
         for (k, (got, want)) in m.iter().zip(expected).enumerate() {
             if want.is_nan() {

@@ -142,14 +142,26 @@ const HOURS_PER_DAY: f32 = 24.0;
 /// after the items seen before it, so no item is shown twice in a day. The
 /// feeds of tracked individuals go to the inspector as they were served, with
 /// the day's sessions and what the viewer did with each item.
+///
+/// With the same-user audit on (`run.audit_chronological`, lab #73), each
+/// opener's shadow chronological feed is built into `audit` right after the
+/// served feed, before any session reads it, so the day's follows and
+/// unfollows do not change it; after the viewer's sessions its first items,
+/// as many as the viewer saw, are counted. It reads the world only, on a
+/// scratch and a random stream of its own, so it changes nothing else.
 pub(crate) fn run_sessions(
     world: &mut World,
     ctx: &DayCtx,
     scratch: &mut FeedScratch,
+    audit: &mut FeedScratch,
     inspector: &mut Inspector,
 ) {
     let trending = Trending::build(world);
     scratch.reset(world.posts.len());
+    let audited = ctx.config.run.audit_chronological;
+    if audited {
+        audit.reset(world.posts.len());
+    }
     let assume = &ctx.config.world;
     for v in 0..world.population() {
         let today = &world.people[v].state.today;
@@ -176,6 +188,10 @@ pub(crate) fn run_sessions(
             viewer: v,
         };
         let kind = ranking::build_feed(&feed_ctx, length, &trending, &mut feed_rng, scratch);
+        if audited {
+            let mut audit_rng = ctx.rng(v as u64, Stream::AuditChronological);
+            ranking::build_chronological_audit(&feed_ctx, length, &trending, &mut audit_rng, audit);
+        }
         let mut served = inspector
             .is_tracked(v as u32)
             .then(|| served_feed(&feed_ctx, ctx, kind, first, scratch));
@@ -210,6 +226,9 @@ pub(crate) fn run_sessions(
                 });
             }
         }
+        if audited {
+            count_audit(world, audit, next);
+        }
         world.tally.feeds += 1;
         world.tally.candidates += scratch.gathered as u32;
         world.tally.in_network_candidates += scratch.gathered_in_network;
@@ -220,6 +239,20 @@ pub(crate) fn run_sessions(
         if let Some(feed) = served {
             inspector.record_feed(feed);
         }
+    }
+}
+
+/// Counts the first `seen` items of a viewer's shadow chronological feed,
+/// fewer if it is shorter, in the day's audit tallies (lab #73): `seen` is
+/// the position after the last item the viewer saw in the served feed, the
+/// number of items seen that day. As a served impression does, an item
+/// counts when its post exists, and as Outrage when its outrage exceeds 0.5.
+fn count_audit(world: &mut World, audit: &FeedScratch, seen: usize) {
+    let World { posts, tally, .. } = world;
+    let counted = audit.candidates.iter().take(seen);
+    for post in counted.filter_map(|c| posts.get(c.post)) {
+        tally.audit_chronological_items += 1;
+        tally.audit_chronological_outrage += u32::from(post.outrage > 0.5);
     }
 }
 
@@ -407,6 +440,7 @@ fn record_impression(
         tally.reshare_misinformation_impressions += u32::from(post.is_misinformation());
     }
     state.today.toxic_items += u32::from(post.is_toxic());
+    state.today.outrage_items += u32::from(post.outrage > 0.5);
     state.today.misinformation_items += u32::from(post.is_misinformation());
     state.today.hostile_items += u32::from(post.style.is_hostile());
     state.today.same_group_items += u32::from(s.same_group);
@@ -599,6 +633,7 @@ fn record_impression(
 mod tests {
     use super::*;
     use crate::metrics::MetricId;
+    use crate::ranking::FeedFilter;
     use crate::simulation::Simulation;
 
     /// The world after one simulated day with the given time cost.
@@ -1001,6 +1036,9 @@ mod tests {
         };
         assert_eq!(sum(|d| d.items), t.impressions);
         assert_eq!(sum(|d| d.toxic_items), t.toxic_impressions);
+        let outrage = sum(|d| d.outrage_items);
+        assert_eq!(outrage, t.outrage_impressions);
+        assert!(outrage > 0 && outrage < t.impressions, "{outrage}");
         assert_eq!(
             sum(|d| d.misinformation_items),
             t.misinformation_impressions
@@ -1033,5 +1071,156 @@ mod tests {
             .map(|p| p.state.today.post_toxicity)
             .sum();
         assert!(posts > 0 && toxicity > 0.0 && toxicity < posts as f32);
+    }
+
+    /// A run's daily metrics with the same-user audit on (lab #73).
+    fn audited_history(mut config: Config) -> Vec<crate::metrics::DailyMetrics> {
+        config.run.audit_chronological = true;
+        let mut sim = Simulation::new(config).expect("valid");
+        sim.run_to_end();
+        sim.history().to_vec()
+    }
+
+    /// In a fully chronological design the shadow chronological feed is
+    /// the served feed (lab #73): built by the same rules from the same
+    /// world at the same moment, so its counted items are exactly the
+    /// impressions and its Outrage items exactly the Outrage impressions,
+    /// every day, also with extra sessions and time limits that stop the
+    /// day's reading early.
+    #[test]
+    fn the_shadow_feed_of_a_chronological_design_is_the_served_feed() {
+        let mut plain = Config::default();
+        plain.run.population_size = 300;
+        plain.run.days = 60;
+        plain.design.chronological = true;
+        let mut checking = checking(1.0, 1.0);
+        checking.run.days = 60;
+        checking.design.chronological = true;
+        checking.design.time_limit_share = 0.3;
+        for config in [plain, checking] {
+            let history = audited_history(config);
+            for d in &history {
+                let impressions = d.get(MetricId::ImpressionCount);
+                assert!(impressions > 0.0, "day {}", d.day);
+                assert_eq!(
+                    d.get(MetricId::AuditChronologicalItemCount),
+                    impressions,
+                    "day {}",
+                    d.day
+                );
+                assert_eq!(
+                    d.get(MetricId::AuditChronologicalOutrageCount),
+                    d.get(MetricId::OutrageImpressionCount),
+                    "day {}",
+                    d.day
+                );
+            }
+            assert!(
+                history
+                    .iter()
+                    .any(|d| d.get(MetricId::OutrageImpressionCount) > 0.0)
+            );
+        }
+    }
+
+    /// Under the engagement ranking the shadow feed counts at most as many
+    /// items as the viewers saw (fewer where it is shorter), and its
+    /// Outrage items are a part of them; the served Outrage count is the
+    /// share's numerator.
+    #[test]
+    fn the_audit_counts_at_most_the_items_seen() {
+        let mut config = Config::default();
+        config.run.population_size = 300;
+        config.run.days = 30;
+        let history = audited_history(config);
+        for d in &history {
+            let items = d.get(MetricId::AuditChronologicalItemCount);
+            let outrage = d.get(MetricId::AuditChronologicalOutrageCount);
+            let impressions = d.get(MetricId::ImpressionCount);
+            assert!(items > 0.0 && items <= impressions, "day {}", d.day);
+            assert!(outrage <= items, "day {}", d.day);
+            let served = d.get(MetricId::OutrageImpressionCount);
+            assert_eq!(served / impressions, d.get(MetricId::OutrageShare));
+        }
+    }
+
+    /// The shadow feed draws no random number and follows the
+    /// chronological feed's rules for every user, whatever feed the user
+    /// is served: for a user no feed experiment treats, the feed a
+    /// chronological design would build for the same viewer from the same
+    /// world; for a treated user, the same rules without the experiment's
+    /// filter, so it keeps the posts the filter hides from the served feed.
+    #[test]
+    fn the_shadow_feed_draws_nothing_and_is_the_chronological_feed() {
+        let mut config = Config::default();
+        config.run.population_size = 300;
+        config.run.days = 40;
+        config.run.feed_experiment = Some(crate::config::FeedExperiment {
+            kind: FeedExperimentKind::HideFlagged { threshold: 0.3 },
+            days: 10,
+            share: 0.5,
+            placebo: false,
+        });
+        let mut sim = Simulation::new(config.clone()).expect("valid");
+        for _ in 0..35 {
+            sim.step();
+        }
+        let world = sim.world();
+        let mut chronological = config.clone();
+        chronological.design.chronological = true;
+        chronological.run.feed_experiment = None;
+        let trending = Trending::build(world);
+        let mut audit = FeedScratch::default();
+        audit.reset(world.posts.len());
+        let mut served = FeedScratch::default();
+        served.reset(world.posts.len());
+        let hide = FeedFilter::of(Some(FeedExperimentKind::HideFlagged { threshold: 0.3 }));
+        let (mut users, mut treated, mut hidden, mut differs_from_served) = (0, 0, 0, 0);
+        for v in (0..world.population()).filter(|&v| world.people[v].state.is_user) {
+            users += 1;
+            let ctx = FeedCtx {
+                world,
+                config: &config,
+                day: 35,
+                viewer: v,
+            };
+            let mut rng = rng::stream_rng(1, 35, v as u64, Stream::AuditChronological);
+            let untouched = rng.clone();
+            ranking::build_chronological_audit(&ctx, 40, &trending, &mut rng, &mut audit);
+            assert_eq!(rng, untouched, "viewer {v} drew");
+            let shadow: Vec<u32> = audit.candidates.iter().map(|c| c.post).collect();
+            assert!(shadow.len() <= 40);
+            assert!(audit.candidates.iter().all(|c| c.in_network));
+            if world.truth.feed_treatment(v).is_some() {
+                treated += 1;
+                hidden += shadow
+                    .iter()
+                    .filter(|&&id| world.posts.get(id).is_some_and(|p| hide.hides(p)))
+                    .count();
+            } else {
+                // The chronological design's feed for the same viewer.
+                let chrono_ctx = FeedCtx {
+                    config: &chronological,
+                    ..ctx
+                };
+                let mut feed_rng = rng::stream_rng(1, 35, v as u64, Stream::Feed);
+                let kind =
+                    ranking::build_feed(&chrono_ctx, 40, &trending, &mut feed_rng, &mut served);
+                assert_eq!(kind, FeedKind::Chronological);
+                let chrono: Vec<u32> = served.candidates.iter().map(|c| c.post).collect();
+                assert_eq!(shadow, chrono, "viewer {v}");
+            }
+            // The feed this viewer is served differs.
+            let mut feed_rng = rng::stream_rng(1, 35, v as u64, Stream::Feed);
+            ranking::build_feed(&ctx, 40, &trending, &mut feed_rng, &mut served);
+            let ranked: Vec<u32> = served.candidates.iter().map(|c| c.post).collect();
+            differs_from_served += usize::from(ranked != shadow);
+        }
+        assert!(treated > 10, "{treated} treated");
+        assert!(hidden > 0, "the filter hid nothing from the shadow feeds");
+        assert!(
+            2 * differs_from_served > users,
+            "{differs_from_served} of {users}"
+        );
     }
 }

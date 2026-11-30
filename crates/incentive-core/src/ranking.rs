@@ -288,6 +288,31 @@ pub(crate) fn build_feed(
     kind
 }
 
+/// Builds the viewer's shadow chronological feed of at most `limit` items
+/// into `scratch.candidates`, for the same-user audit of lab #73
+/// (Milli et al.'s design): by the chronological feed's own rules, the
+/// in-network posts and reshares of followed, unblocked accounts, not
+/// removed, within the candidate cap and newest first in lab #69's order,
+/// with no feed experiment's filter, whatever feed the viewer is served.
+/// It recommends nothing, so `rng` is never drawn from, and it reads the
+/// world without changing it; only `scratch` changes. The viewer's true
+/// responses are not filled in: the audit counts the items, nothing more.
+pub(crate) fn build_chronological_audit(
+    ctx: &FeedCtx,
+    limit: usize,
+    trending: &Trending,
+    rng: &mut StreamRng,
+    scratch: &mut FeedScratch,
+) {
+    let kind = FeedKind::Chronological;
+    scratch.filter = FeedFilter::default();
+    scratch.stamp += 1;
+    scratch.candidates.clear();
+    gather(ctx, kind, trending, rng, scratch);
+    scratch.gathered = scratch.candidates.len();
+    order(kind, ctx.config.design.diversity, limit, scratch);
+}
+
 /// Fills in ranking components for an already gathered chronological feed, so
 /// an explanation can show what the main ranking would have thought of it.
 pub(crate) fn score_for_explanation(ctx: &FeedCtx, rng: &mut StreamRng, scratch: &mut FeedScratch) {

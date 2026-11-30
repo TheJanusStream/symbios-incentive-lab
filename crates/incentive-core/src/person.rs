@@ -134,6 +134,10 @@ pub(crate) struct DayAccumulators {
     pub actions: u32,
     /// Of today's impressions, the toxic ones (toxicity above 0.5).
     pub toxic_items: u32,
+    /// Of today's impressions, those with outrage above 0.5, the test of
+    /// the metric `outrage_share`; a truth-side count for a feed
+    /// experiment's Outrage share (lab #73).
+    pub outrage_items: u32,
     /// Of today's impressions, the misinformation (truth below 0.5).
     pub misinformation_items: u32,
     /// Of today's impressions, those of hostile posts (Outrage or Attack).

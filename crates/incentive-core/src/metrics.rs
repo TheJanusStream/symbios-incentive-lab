@@ -5,7 +5,8 @@
 //! days, 30-day retention only from day 30, the experiments' measures (the
 //! deactivation experiment's, the notifications-off experiment's and the
 //! feed experiment's) only on the last day of a run with that experiment,
-//! and a diagnostic only on a day that has its subject. [`DailyMetrics::get_opt`]
+//! the same-user audit's counts only in a run that sets the audit up, and a
+//! diagnostic only on a day that has its subject. [`DailyMetrics::get_opt`]
 //! turns them into `None`, summaries average only the days that have a value,
 //! and JSON writes them as `null`.
 
@@ -278,6 +279,11 @@ metrics! {
     FeedExperimentBotRecommended, "feed_experiment_bot_recommended", "Feed experiment: bot posts' impressions, recommended", Decimal, Participants, Truth, "Impressions per treated viewer and day of bot posts that the platform recommended from outside the viewer's network, pooled over a feed experiment's treated group and days. The direct in-network items are the rest (lab #51). Only on the last day of a run that sets one up.";
     HostileIntensity, "hostile_intensity", "Learned intensity of hostile posts", Score, Content, Truth, "Mean learned intensity (7.5), the author's intensity that pushes a hostile post's toxicity and outrage (4.2), over today's human Outrage and Attack posts; a diagnostic (lab #54).";
     FeedExperimentDwellSd, "feed_experiment_dwell_sd", "Feed experiment: time SD", Decimal, Participants, Truth, "Standard deviation across a feed experiment's treated group of each member's mean daily time on the platform over the 7 days before it starts, the scale of its time change in standard deviations; only on the last day of a run that sets one up.";
+    OutrageImpressionCount, "outrage_impression_count", "Outrage impressions (count)", Count, Harm, Truth, "Impressions today of posts with outrage above 0.5, bots' posts included; a count for pooled diagnostics, the numerator of the Outrage share (lab #73).";
+    AuditChronologicalItemCount, "audit_chronological_item_count", "Audit: shadow chronological items", Count, Harm, Truth, "Items of today's shadow chronological feeds that the same-user audit counts (Milli et al.'s design, lab #73): for each opener, the first items of the chronological feed built when the served feed was built, as many as the viewer saw. Measurement only; only in a run that sets the audit up.";
+    AuditChronologicalOutrageCount, "audit_chronological_outrage_count", "Audit: shadow chronological Outrage items", Count, Harm, Truth, "Of those items, the posts with outrage above 0.5 (lab #73). Measurement only; only in a run that sets the audit up.";
+    WrongfulPer1000, "wrongful_per_1000", "Wrongful sanctions per 1,000 users", Decimal, Harm, Truth, "Removals and demotions of harmless posts today per 1,000 users: the harm index's fifth component before its scale (9.3; lab #75).";
+    FeedExperimentOutrageShare, "feed_experiment_outrage_share", "Feed experiment: Outrage impressions", Share, Participants, Truth, "Outrage share (outrage above 0.5) of a feed experiment's treated group's impressions over its days (lab #73); only on the last day of a run that sets one up.";
 }
 
 /// Number of metrics.
@@ -396,6 +402,7 @@ impl MetricId {
                 | MetricId::FeedExperimentBotReshared
                 | MetricId::FeedExperimentBotRecommended
                 | MetricId::FeedExperimentDwellSd
+                | MetricId::FeedExperimentOutrageShare
         )
     }
 
@@ -403,7 +410,9 @@ impl MetricId {
     /// for checking the model against field findings (docs/model.md, 9.2),
     /// not a goal or a harm. It exists in every run, though it has no value
     /// on a day without its subject (no posts ending, no notes), so metric
-    /// pickers and default tables leave it out.
+    /// pickers and default tables leave it out. The same-user audit's two
+    /// counts (lab #73) are diagnostics that have a value only in a run that
+    /// sets the audit up (`run.audit_chronological`).
     pub fn diagnostic(self) -> bool {
         matches!(
             self,
@@ -476,6 +485,9 @@ impl MetricId {
                 | MetricId::UnexposedPostCount
                 | MetricId::UnexposedHostilePostCount
                 | MetricId::HostileIntensity
+                | MetricId::OutrageImpressionCount
+                | MetricId::AuditChronologicalItemCount
+                | MetricId::AuditChronologicalOutrageCount
         )
     }
 
