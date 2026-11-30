@@ -68,7 +68,8 @@ Each trait is drawn from a Beta distribution with the archetype's mean `m` and c
 - `interests`: a Dirichlet(0.7) draw over the `T` topics. For Partisans the weight of topic 0 is tripled before
   normalising.
 - `intrinsic[s]`: the value an individual places on writing each style, before any reward. Archetype base values,
-  plus `N(0, 0.1)` per individual:
+  plus `N(0, 0.1)` per individual; the world assumption `outrage_preference` (default 0, lab #77) shifts every
+  archetype's Outrage value (7.5, 11):
 
 | Style | Casual | Creator | Partisan | Troll | Vulnerable |
 | --- | --- | --- | --- | --- | --- |
@@ -182,6 +183,11 @@ the 16-seed run, and lowered it to 0.28: about 8% of the impressions of Outrage 
 make 3.5% of the integrity preset's impressions, a sixth of them bots' (13.1; 3.4% after the refits of 13.2's last
 block, 3.0% on 16 seeds). Attack keeps 0.85: its posts are nearly all toxic, but the integrity preset demotes them and
 they make 0.04% of the impressions.
+
+Since lab #77 (2026-11-30) Outrage's toxicity is a world assumption, `world.outrage_toxicity` (default 0.28, the
+constant it replaces; range 0 to 1, group Harm, "Outrage toxicity"; 11). It sets Outrage's base toxicity in post
+generation (4.2; `content::post::generate_post` through `Style::base_toxicity`), for people's and bots' posts alike;
+every other style keeps the table's constant. At the default every style's toxicity equals the table's bit for bit.
 
 The table couples quality to the other columns: the calm, truthful styles are the best made. How far the styles
 differ in quality is a world assumption: with `world.style_quality_gap` `g` (default 1, range 0 to 1.5), a style's
@@ -602,6 +608,11 @@ harassed; the harassment exit term and the reputation term are the model's versi
   of Outrage and Attack posts among them, 0 when they saw none. What people see so shapes what they write: hostile posts
   are written more after hostile feeds (Cheng et al. 2017; Kim et al. 2021). The term changes no learned value and draws
   nothing.
+- Taste for outrage: `world.outrage_preference` (default 0; range -1 to 1 by 0.05, group Learning, "Taste for
+  outrage"; lab #77, 2026-11-30) is added to every archetype's intrinsic value of writing Outrage (3.2;
+  `population::draw_intrinsic`), only when nonzero and moving no random draw. The whole society is drawn once
+  (`init::build_world`), so founders and joiners carry it alike. Below 0 people write less Outrage, above 0 more; at
+  the default nothing changes.
 - Number of posts: `Poisson(post_rate)` on an active day, none while suspended.
 - Reward of a post with style `s`, computed the day after it is written and again at the end of its life (use the
   final counts if that is simpler; record the choice in section 13):
@@ -1050,6 +1061,8 @@ hub #23 (2026-11-26) keeps it as a world to explore, with its side effects, rath
 | `clickbait_penalty` | 0.3 | 0-1 | 0.2-0.45 |
 | `outgroup_like_cut` (7.1) | 0.8 | 0-1 | 0.65-0.95 |
 | `style_quality_gap` | 1.0 | 0-1.5 | 0.6667-1.5 |
+| `outrage_preference` (7.5) | 0 | unset | held |
+| `outrage_toxicity` (4.1) | 0.28 | unset | held |
 | `survey_impulsive_weight`, `survey_habit_weight` | 0.3, 0.1 | 0-0.5, 0-0.5 | 0.15-0.45, 0-0.25 |
 
 Ranges revised 2026-11-26 (lab #31), by a rule fixed before the robustness runs (`incentive robustness --ranges
@@ -1086,6 +1099,16 @@ weight on a scale of 0 to 1; -0.05 to 0.05 for `leave_threshold`; default/1.5 to
 `outgroup_like_cut`, `survey_impulsive_weight` and `survey_habit_weight`; every other varied number is a positive scale,
 the rates and chances included, since a shift of 0.15 would multiply a small calibrated rate many times. `bot_strategy`
 keeps its default under the plausible ranges. "held" marks the assumptions kept at their defaults in every mode.
+
+The Outrage level, two world assumptions added by lab #77 (2026-11-30): people's taste for writing Outrage,
+`outrage_preference` (7.5), and Outrage's toxicity, `outrage_toxicity` (4.1). Both are neutral at their defaults (0,
+and 0.28, the constant it replaces): at the defaults every facts check on seeds 1 to 16 and the report on seeds 1 to 8
+reproduce round 7's exactly. Their range to explore is unset until a model round; the catalogue's ranges, -1 to 1 and 0
+to 1, bound the app's sliders. The robustness runs keep both at their
+defaults in every mode, as they keep the checking habits, `interruption_cost` and `base_session_items` (seven held
+assumptions in all), because their ranges are unset until a model round. They are lab #78's diagnostic levers: there
+the Outrage level was brought down to the field's at `outrage_preference` -0.3125 and `outrage_toxicity` 0.3237
+(13.4, 16).
 
 Exposure contagion, added by lab #38 (2026-11-27): the hostile share of what an author saw the day before raises the
 appeal of the hostile styles in that day's style choice (7.5). Its default of 0.30 (0.29 from lab #50 until round 6,
@@ -1211,10 +1234,12 @@ At the constants of round 6 (13.2's last block, lab #70: Outrage toxicity 0.28, 
 and on day 365 0.439 (0.400 to 0.478; the lowest seed 0.385, below 0.40); the higher value of time drives more people
 off (at lab #50's constants 0.548 and 0.520). The Outrage share of posts rises by 0.144 (0.127 to 0.161) to 0.451 in the
 summary window, below one half, and the toxic impression share under the default design is 0.128 (0.037), inside 3% to
-20%; the trade-off runs both ways. No required check of section 15 fails: of the thirteen, ten pass on 8 seeds and three
-are undecided, fact 2's rise at its upper bound, fact 3's misinformation ratio at its lower bound and fact 6, which
-passes on 16 seeds (13.4). Fact 1's size against the field's ratios and fact 3's polarisation check in the field's
-design are known limits since lab #68 (15, 16). The in-sample target of labs #40, #50 and #70, the toxic share under the
+20%; the trade-off runs both ways. No required check of section 15 fails: of the fifteen (lab #73 added two), eleven
+pass on 8 seeds and four are undecided, fact 2's rise at its upper bound, fact 3's misinformation ratio at its lower
+bound, fact 6, which passes on 16 seeds, and fact 1's size in Guess et al.'s design, read on 8 seeds after its
+registered 16-seed pass (13.4). Fact 1's size passes in the field's two designs on 16 seeds; its ratio between two
+whole worlds, a known limit from lab #68, is a reported row since lab #73. Fact 3's polarisation check in the field's
+design is a known limit since lab #68 (15, 16). The in-sample target of labs #40, #50 and #70, the toxic share under the
 integrity preset at 3.2% (2.2% to 4.2%), is 0.0394 (0.031 to 0.048) on 16 seeds at round 6's constants, inside the band
 on the mean (13.2). The fixed point of round 6 converged in four rounds without a cycle-break rule (13.2). Two targets
 hub #23 named for the default design are missed by the owner's decision: visits a day (T3) and the share a notification
@@ -2599,7 +2624,8 @@ under the default design unless named:
   costs more than twice as much; its harm index 0.345 (0.315), engagement index 0.163 (0.182) and Outrage share of
   impressions 0.679 (0.654).
 - The facts (13.4), on 8 seeds: fact 1's direction 0.593 (0.547 to 0.638) passes, its size against the field, 8.48
-  (7.67 to 9.78), fails as the known limit, and its reflective check passes (0.222); fact 2's rise is 0.144 (0.127
+  (7.67 to 9.78), fails as the known limit (since lab #73 a reported row, with fact 1's size passing in the field's
+  designs, 13.4), and its reflective check passes (0.222); fact 2's rise is 0.144 (0.127
   to 0.161), undecided at its upper bound of 0.15, and its learning effect 0.103, a pass; fact 3's time check passes
   (0.566), its polarisation check, a known limit since this round, reads -0.039, its toxic ratio passes (0.771), its
   misinformation ratio, 1.091 (1.025 to 1.155), is undecided at its lower bound of 1.05 (1.085, 1.042 to 1.129, on 16
@@ -2953,8 +2979,9 @@ The comparisons added in hub #23:
   against 0.345, `exports/analysis-r11/polish1`; lab #50: 0.071 against 0.315), a cut of 78%, with the toxic share,
   misinformation, polarisation and wrongful sanctions lower and harassment level. Polish so barely dents the cut in
   the harm index up to the gain of 0.6, and at the strongest polish the cut stays above three quarters.
-  Misinformation impressions are 0.11, 0.14 and 0.24 of the Engagement ranking's at the gains of 0, 0.3 and 0.6. Without its quality weight Quality and bridging
-  has 1.7 times the harm index (row 22) and 7.1 times the misinformation (lab #50 7.9).
+  Misinformation impressions are 0.11, 0.14 and 0.24 of the Engagement ranking's at the gains of 0, 0.3 and 0.6.
+  Without its quality weight Quality and bridging has 1.7 times the harm index (row 22) and 7.1 times the
+  misinformation (lab #50 7.9).
 - The survey is gameable and misleads. Answers mix wellbeing with recent pleasure and habit. Over the year the survey
   reads the Engagement ranking (0.545 ± 0.008) above Quality and bridging (0.536 ± 0.005; paired +0.009, H2's check on
   8 seeds), above the subscription (0.539), the chronological feed (0.512) and calm by design (0.522), while wellbeing
@@ -3239,6 +3266,21 @@ when lab #68 fixed it, before the order fix; after the refits it reads -0.0392 (
 calibration target for `polarisation_rate`; keep it required with a failing test), the owner chose a known limit,
 declared post hoc on lab #68, and on 2026-11-30 kept it so and dropped the calibration target (lab #76; 16).
 So fact 3's required checks are its time check and its two exposure checks.
+
+The facts at a field-anchored Outrage level (lab #78, round 8; section 4.7 of validation.md). A diagnostic, not a
+calibration: with nothing refitted, the two world assumptions of the Outrage level (11) were moved to
+`outrage_preference` -0.3125 and `outrage_toxicity` 0.3237, where the engagement-ranking world's shadow chronological
+feed shows 0.1753 Outrage (anchor 0.184 within 0.01, Milli et al.'s 18.4% anger; 0.4773 at the defaults) and the
+integrity preset's toxic share stays at its value, 0.04366 against 0.04194 within 5% (seeds 1 to 8;
+`exports/analysis-r12/scan.out`). Read once on seeds 1 to 16 (`exports/robustness/r12-diag-facts`; verdicts in
+`exports/analysis-r12/verdicts.txt`), five verdicts change: fact 1 in Milli et al.'s design 1.436 to 2.151 (2.097 to
+2.205) and in Guess et al.'s 1.680 to 2.181 (2.082 to 2.279), both from pass to fail, since with Outrage scarcer the
+ranking concentrates it more; fact 3's polarisation (known limit) -0.039 to -0.072 (-0.088 to -0.056), from undecided
+to fail; fact 6 0.062 to 0.046 (0.009 to 0.083), from pass to undecided; fact 2's rise 0.141 to 0.049 (0.043 to
+0.055), from undecided to pass, its learning check a pass at both (0.102 to 0.017). Fact 1's direction (0.593 to
+0.341) and reflective value (0.221 to 0.105), fact 3's time, toxic and misinformation checks (the last undecided at
+both) and facts 4, 5 and 7 keep their verdicts; the whole-world ratio, as the mean of the per-seed ratios, rises from
+8.96 to 24.2. Every difference mixes the lower level with a calibration made at the higher one.
 
 **What each fact rests on (lab #37; hold shares of round 6).** Hold shares across 100 jittered worlds, 200 worlds on the
 plausible ranges and the 189 non-degenerate revised worlds, in that order (validation.md 5 and 6), each world on seeds
@@ -4652,8 +4694,16 @@ a day, was fixed in round 6 (lab #69), and none of the others is fixed.
   measured; about six-fold of it is the two worlds' different pools, not the ranking. The levels do not match: a
   chronological feed in the engagement-ranking world shows 0.47 Outrage where Milli et al.'s chronological timelines
   show 18.4% anger and 8.5% out-group animosity, and the integrity preset's feed shows 0.38 Outrage impressions
-  against the field's 13.5% political and 3.2% uncivil content. Lowering the level needs a change of structure, since
-  hostility's appeal is tied to fact 2's rise (without the appeal the rise fails, 13.3's conditions).
+  against the field's 13.5% political and 3.2% uncivil content. The headline claims do not depend on the level:
+  lab #78 brought it down to the field's in a diagnostic without refits (11, 13.4; section 4.7 of validation.md), and
+  every check of H1 to H7 and H9 kept its verdict on 16 seeds. There fact 1's two field-design ratios overshoot (2.151
+  and 2.181), because with Outrage scarcer the ranking concentrates it more: without refits the model matches the
+  field's ratio or its level, not both. A model round that re-anchored the level would also have to weaken hostility's
+  appeal, which fact 2's rise depends on (without the appeal the rise fails, 13.3's conditions; at the re-anchored
+  level fact 2 passes with room), and refit the value of time for fact 6. The diagnostic's lever lowers only the
+  Outrage style, so hostile authors, trolls above all, shift to Attack posts, which roughly double (0.016 to 0.029 of
+  the engagement ranking's posts, 0.025 to 0.047 under the integrity preset), and harassment rises under every preset:
+  such a round would have to treat Outrage and Attack together.
 - Fact 3's polarisation check in the field's design is a known limit (lab #68, declared post hoc). The treated of the
   switch design lower their polarisation by 0.039 standard deviations more than the placebo (-0.051 to -0.027 on 8
   seeds; -0.049 to -0.030 on 16), where the field's band is -0.03 to +0.03; before the order fix it read -0.013,
@@ -4708,10 +4758,13 @@ a day, was fixed in round 6 (lab #69), and none of the others is fixed.
   round 6, measured by round 5's diagnostic at round 5's constants, 0.28 and 0.17, and at round 6's constants (lab #74,
   seeds 1 to 16, the switched group on the last day) 0.292 (0.274 to 0.309) on the ranked arm and 0.176 (0.162 to 0.189)
   on the chronological one (the table above), although bots are 0.05 of the accounts and post once a day each. No target
-  is set: an in-sample target needs a field figure for the share of what people see that bots wrote, which the lab does
-  not have, and the decision is the owner's. Outrage posts are 0.38 of its impressions at round 6's constants (13.2's
-  last block); the field reports political content at 13.5% of Facebook feeds and uncivil content at 3.2%. The preset is
-  the model's realistic ranked feed, so this lies behind V5, V6 and fact 6.
+  is set: an in-sample target needs a field figure for the share of what people see that bots wrote, and a search of the
+  literature found none (lab #79): published figures count accounts (fewer than 5% to about 5% by the platforms' own
+  reports, about 20% in academic studies) or posts, not exposure, so the shares stay model outputs. The model's 0.05 of
+  the accounts matches the platforms' figures. Outrage posts are 0.38 of its impressions at round 6's constants (13.2's
+  last block) and 0.289 at the field-anchored level of lab #78 (seeds 1 to 8); the field reports political content at
+  13.5% of Facebook feeds and uncivil content at 3.2%. The preset is the model's realistic ranked feed, so this lies
+  behind V5, V6 and fact 6.
 - The out-of-sample battery, V1 to V10 (validation.md), does not test adaptation or churn. At round 6's constants,
   with learning, imitation, the contagion, learned intensity and evasion all at rate 0, 17 of its 21 required checks
   keep their verdict (V4, V9 and V10's misinformation go from undecided to pass, V5's half from pass to undecided).

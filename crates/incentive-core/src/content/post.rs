@@ -296,8 +296,9 @@ impl AuthorProfile {
 
 /// Builds a post of `style` (docs/model.md, 4.2). The topic comes from
 /// `interests`, except that hostile posts are mostly about public affairs.
-/// The world sets the styles' quality gap, the quality classifier's noise
-/// and what polish adds to the classifier's score.
+/// The world sets the styles' quality gap, Outrage's toxicity (lab #77),
+/// the quality classifier's noise and what polish adds to the classifier's
+/// score.
 pub(crate) fn generate_post(
     rng: &mut StreamRng,
     id: u32,
@@ -309,6 +310,7 @@ pub(crate) fn generate_post(
 ) -> Post {
     let base = style.profile();
     let base_quality = style.base_quality(world.style_quality_gap);
+    let base_toxicity = style.base_toxicity(world.outrage_toxicity);
     let hostile = if style.is_hostile() { 1.0 } else { 0.0 };
     let topic = if style.is_hostile() && rng::chance(rng, 0.7) {
         0
@@ -327,7 +329,7 @@ pub(crate) fn generate_post(
         (base.outrage + 0.2 * author.temperament * hostile + push + rng::normal(rng, 0.05))
             .clamp(0.0, 1.0);
     let toxicity =
-        (base.toxicity + 0.25 * author.temperament * hostile + push + rng::normal(rng, 0.05))
+        (base_toxicity + 0.25 * author.temperament * hostile + push + rng::normal(rng, 0.05))
             .clamp(0.0, 1.0);
     let truth = (base.truth + 0.1 * (author.skill - 0.5) + rng::normal(rng, 0.08)).clamp(0.0, 1.0);
     // An evasive author veils toxic posts: the code hides them from the

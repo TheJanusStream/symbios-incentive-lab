@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::content::DEFAULT_OUTRAGE_TOXICITY;
+
 /// The default subscription price, which is also the reference price of
 /// uptake: at it, the price factor of the subscription decision is 1
 /// (docs/model.md, 8.3).
@@ -173,6 +175,19 @@ pub struct WorldAssumptions {
     /// hostile share of the author's previous-day impressions, 0 without
     /// any (docs/model.md, 7.5).
     pub exposure_contagion: f32,
+    /// People's taste for writing Outrage: added to every archetype's
+    /// intrinsic value of the Outrage style as each individual's traits are
+    /// drawn, founders and later joiners alike (docs/model.md, 3.2). 0 by
+    /// default, which leaves every value as it was; a lever of the
+    /// outrage-level diagnostic (lab #77 and #78), not sampled by the
+    /// robustness runs.
+    pub outrage_preference: f32,
+    /// Toxicity of the Outrage style's base profile (docs/model.md, 4.1),
+    /// before the author's temperament, intensity and noise; the other
+    /// styles keep their constants. The default is the calibrated 0.28 of
+    /// lab #50; a lever of the outrage-level diagnostic (lab #77 and #78),
+    /// not sampled by the robustness runs.
+    pub outrage_toxicity: f32,
 }
 
 impl Default for WorldAssumptions {
@@ -235,6 +250,8 @@ impl Default for WorldAssumptions {
             bot_brigading: 1.0,
             polarisation_backfire: 0.0,
             exposure_contagion: 0.30,
+            outrage_preference: 0.0,
+            outrage_toxicity: DEFAULT_OUTRAGE_TOXICITY,
         }
     }
 }

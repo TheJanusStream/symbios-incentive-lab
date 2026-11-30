@@ -26,13 +26,18 @@ use serde::Serialize;
 /// because they change the model's time scale (docs/model.md, 6.1 and 13.2),
 /// and the session length `base_session_items`, held for the same reason by
 /// the decision of lab #35: it sets how many items a visit holds, the time
-/// scale every per-impression rate was calibrated at.
-pub const EXCLUDED: [&str; 5] = [
+/// scale every per-impression rate was calibrated at. The Outrage level's
+/// two assumptions, `outrage_preference` and `outrage_toxicity`, are held
+/// too: they are lab #78's diagnostic levers, whose ranges are unset until a
+/// model round (lab #77).
+pub const EXCLUDED: [&str; 7] = [
     "world.recheck_rate",
     "world.notification_pull",
     "world.extra_session_share",
     "world.interruption_cost",
     "world.base_session_items",
+    "world.outrage_preference",
+    "world.outrage_toxicity",
 ];
 
 /// The population settings that vary beside the world assumptions (lab #31):
@@ -787,6 +792,20 @@ mod tests {
             global_of(&revised, "world.exposure_contagion"),
             Some(((0.0, 0.58), RangeSource::Judgement))
         );
+    }
+
+    /// The Outrage level's two assumptions (lab #77) are held at their
+    /// defaults in every range set: lab #78's diagnostic levers, not
+    /// sampled.
+    #[test]
+    fn the_outrage_level_is_held() {
+        for path in ["world.outrage_preference", "world.outrage_toxicity"] {
+            assert!(EXCLUDED.contains(&path), "{path}");
+            assert!(plausible_rule(path).is_none(), "{path}");
+            for ranges in [Ranges::Documented, Ranges::Revised, Ranges::Plausible] {
+                assert!(all(ranges).iter().all(|x| x.info.path != path), "{path}");
+            }
+        }
     }
 
     /// `base_session_items` is held at its default in every mode and range

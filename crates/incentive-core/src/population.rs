@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::content::{Group, STYLE_COUNT, TOPIC_COUNT};
+use crate::content::{Group, STYLE_COUNT, Style, TOPIC_COUNT};
 use crate::rng::{self, Stream, StreamRng};
 
 /// One of the five kinds of people. Archetypes only set the distributions
@@ -171,8 +171,14 @@ pub(crate) fn draw_archetype(rng: &mut StreamRng, shares: [f32; ARCHETYPE_COUNT]
     best.map_or(Archetype::Casual, |(_, a)| a)
 }
 
-/// Draws the traits of one individual of the given archetype.
-pub(crate) fn draw_traits(rng: &mut StreamRng, archetype: Archetype) -> Traits {
+/// Draws the traits of one individual of the given archetype, with
+/// `outrage_preference` (the world assumption, lab #77) added to the
+/// archetype's intrinsic value of writing Outrage. It moves no draw.
+pub(crate) fn draw_traits(
+    rng: &mut StreamRng,
+    archetype: Archetype,
+    outrage_preference: f32,
+) -> Traits {
     let p = &PROFILES[archetype.index()];
     let mut beta = |m: f32| rng::beta_mean(rng, m, TRAIT_CONCENTRATION);
     let activity = beta(p.activity);
@@ -195,7 +201,7 @@ pub(crate) fn draw_traits(rng: &mut StreamRng, archetype: Archetype) -> Traits {
         Group::B => -partisanship,
     };
     let interests = draw_interests(rng, archetype);
-    let intrinsic = draw_intrinsic(rng, p, temperament);
+    let intrinsic = draw_intrinsic(rng, p, temperament, outrage_preference);
     let wellbeing_baseline = (0.6 + rng::normal(rng, 0.1)).clamp(0.0, 1.0);
     Traits {
         archetype,
@@ -233,8 +239,20 @@ fn draw_interests(rng: &mut StreamRng, archetype: Archetype) -> [f32; TOPIC_COUN
     interests
 }
 
-fn draw_intrinsic(rng: &mut StreamRng, p: &Profile, temperament: f32) -> [f32; STYLE_COUNT] {
+/// The intrinsic style values: the archetype's means, Outrage's shifted by
+/// `outrage_preference`, plus the individual's noise and temperament. The
+/// shift is added only when it is nonzero, so at 0 every value is the one
+/// drawn before lab #77, bit for bit.
+fn draw_intrinsic(
+    rng: &mut StreamRng,
+    p: &Profile,
+    temperament: f32,
+    outrage_preference: f32,
+) -> [f32; STYLE_COUNT] {
     let mut intrinsic = p.intrinsic;
+    if outrage_preference != 0.0 {
+        intrinsic[Style::Outrage.index()] += outrage_preference;
+    }
     for value in &mut intrinsic {
         *value += rng::normal(rng, INTRINSIC_SD);
     }
@@ -305,7 +323,10 @@ mod tests {
         let mut rng = rng::stream_rng(3, 0, 0, Stream::Population);
         let n = 400;
         let mean = |a: Archetype, rng: &mut StreamRng| {
-            (0..n).map(|_| draw_traits(rng, a).temperament).sum::<f32>() / n as f32
+            (0..n)
+                .map(|_| draw_traits(rng, a, 0.0).temperament)
+                .sum::<f32>()
+                / n as f32
         };
         let troll = mean(Archetype::Troll, &mut rng);
         let casual = mean(Archetype::Casual, &mut rng);
@@ -313,10 +334,36 @@ mod tests {
         assert!((casual - 0.20).abs() < 0.03, "casual {casual}");
     }
 
+    /// The taste for Outrage (lab #77) moves Outrage's intrinsic value by
+    /// itself and nothing else: every draw, the other styles' values and
+    /// every other trait are bit for bit those drawn without it.
+    #[test]
+    fn outrage_preference_moves_only_outrage_and_no_draw() {
+        let outrage = Style::Outrage.index();
+        for (i, archetype) in Archetype::ALL.iter().enumerate() {
+            for shift in [-1.0, -0.3, 0.5] {
+                let mut a = rng::stream_rng(11, 0, i as u64, Stream::Population);
+                let mut b = rng::stream_rng(11, 0, i as u64, Stream::Population);
+                let plain = draw_traits(&mut a, *archetype, 0.0);
+                let shifted = draw_traits(&mut b, *archetype, shift);
+                let d = shifted.intrinsic[outrage] - plain.intrinsic[outrage];
+                assert!((d - shift).abs() < 1e-5, "{archetype:?} {shift}: {d}");
+                let mut same = shifted.clone();
+                same.intrinsic[outrage] = plain.intrinsic[outrage];
+                assert_eq!(same, plain);
+                // The streams stand at the same place afterwards.
+                assert_eq!(
+                    rng::uniform(&mut a).to_bits(),
+                    rng::uniform(&mut b).to_bits()
+                );
+            }
+        }
+    }
+
     #[test]
     fn interests_sum_to_one() {
         let mut rng = rng::stream_rng(3, 0, 1, Stream::Population);
-        let t = draw_traits(&mut rng, Archetype::Partisan);
+        let t = draw_traits(&mut rng, Archetype::Partisan, 0.0);
         assert!((t.interests.iter().sum::<f32>() - 1.0).abs() < 1e-4);
     }
 

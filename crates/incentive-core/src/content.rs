@@ -108,9 +108,23 @@ impl Style {
         matches!(self, Self::Outrage | Self::Attack)
     }
 
-    /// The style's base profile.
+    /// The style's base profile, with Outrage's toxicity at its default of
+    /// 0.28; posts take Outrage's toxicity from the world assumption
+    /// `outrage_toxicity` ([`Style::base_toxicity`]).
     pub fn profile(self) -> StyleProfile {
         BASE_PROFILES[self.index()]
+    }
+
+    /// The style's base toxicity in a world whose Outrage style has
+    /// toxicity `outrage_toxicity` (lab #77): that value for Outrage, the
+    /// profile's constant for every other style. At the default it is the
+    /// profile's value exactly.
+    pub fn base_toxicity(self, outrage_toxicity: f32) -> f32 {
+        if self == Self::Outrage {
+            outrage_toxicity
+        } else {
+            BASE_PROFILES[self.index()].toxicity
+        }
     }
 
     /// The style's base quality at a quality gap of `gap` (docs/model.md,
@@ -144,16 +158,22 @@ pub struct StyleProfile {
 /// 0.60, so misinformation makes about 2.5% of impressions under the
 /// integrity preset; lab #40 lowered Outrage's toxicity from 0.35 to 0.30
 /// and lab #50 to 0.28, so toxic posts make about 3% of them, against the
-/// field's 3.2% uncivil content (docs/model.md, 4.1 and 13.1).
+/// field's 3.2% uncivil content (docs/model.md, 4.1 and 13.1). Since lab #77
+/// Outrage's toxicity is the world assumption `outrage_toxicity`, whose
+/// default is this row's value.
 #[rustfmt::skip]
 const BASE_PROFILES: [StyleProfile; STYLE_COUNT] = [
     StyleProfile { quality: 0.75, arousal: 0.25, outrage: 0.05, toxicity: 0.02, truth: 0.92 },
     StyleProfile { quality: 0.50, arousal: 0.55, outrage: 0.05, toxicity: 0.05, truth: 0.85 },
     StyleProfile { quality: 0.45, arousal: 0.30, outrage: 0.02, toxicity: 0.02, truth: 0.95 },
-    StyleProfile { quality: 0.30, arousal: 0.85, outrage: 0.85, toxicity: 0.28, truth: 0.66 },
+    StyleProfile { quality: 0.30, arousal: 0.85, outrage: 0.85, toxicity: DEFAULT_OUTRAGE_TOXICITY, truth: 0.66 },
     StyleProfile { quality: 0.15, arousal: 0.75, outrage: 0.20, toxicity: 0.08, truth: 0.60 },
     StyleProfile { quality: 0.05, arousal: 0.80, outrage: 0.70, toxicity: 0.85, truth: 0.50 },
 ];
+
+/// The Outrage style's toxicity by default (lab #50), the default of the
+/// world assumption `outrage_toxicity` (lab #77).
+pub(crate) const DEFAULT_OUTRAGE_TOXICITY: f32 = 0.28;
 
 /// Toxicity above which a post counts as toxic in the truth metrics.
 pub const TOXIC_THRESHOLD: f32 = 0.5;
@@ -231,6 +251,46 @@ mod tests {
         assert!(q.outrage > p.outrage);
         let (p, q) = pair(Style::Personal);
         assert_eq!(p, q);
+    }
+
+    /// Outrage's toxicity comes from the world (lab #77): at the default
+    /// every style's base toxicity is its profile's, and a different value
+    /// moves Outrage posts' toxicity by the difference, with the same
+    /// draws, and leaves every other style's posts as they were.
+    #[test]
+    fn outrage_toxicity_comes_from_the_world() {
+        let world = WorldAssumptions::default();
+        for style in Style::ALL {
+            assert_eq!(
+                style.base_toxicity(world.outrage_toxicity).to_bits(),
+                style.profile().toxicity.to_bits()
+            );
+        }
+        let harsher = WorldAssumptions {
+            outrage_toxicity: 0.4,
+            ..WorldAssumptions::default()
+        };
+        let author = AuthorProfile::plain(Group::A, 0.5, 0.3);
+        let interests = [1.0 / 6.0; TOPIC_COUNT];
+        for style in Style::ALL {
+            for i in 0..50 {
+                let mut a = rng::stream_rng(6, 0, i, Stream::Posting);
+                let mut b = rng::stream_rng(6, 0, i, Stream::Posting);
+                let p = generate_post(&mut a, 0, 0, &author, style, &interests, &world);
+                let q = generate_post(&mut b, 0, 0, &author, style, &interests, &harsher);
+                if style == Style::Outrage {
+                    let lift = q.toxicity - p.toxicity;
+                    assert!(lift <= 0.12 + 1e-5, "{lift}");
+                    if q.toxicity < 1.0 && p.toxicity > 0.0 {
+                        assert!((lift - 0.12).abs() < 1e-5, "{lift}");
+                    }
+                    assert_eq!(p.topic, q.topic);
+                    assert_eq!(p.quality.to_bits(), q.quality.to_bits());
+                } else {
+                    assert_eq!(p, q, "{style:?}");
+                }
+            }
+        }
     }
 
     #[test]

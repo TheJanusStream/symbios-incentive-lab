@@ -1,4 +1,4 @@
-# Validation of the incentive lab model (lab #31, updated after milestone 8)
+# Validation of the incentive lab model (lab #31, updated after milestone 9)
 
 This document records how well the model of [model.md](model.md) reproduces empirical findings, and how stable and
 sensitive its results are under noise on the world assumptions. Lab #31 wrote it on 2026-11-27; milestone 2 (labs #32
@@ -39,6 +39,18 @@ per component, under the owner's rule (3.3); lab #76 records the decisions on fa
 seeds 1 to 16, and the regenerated report (`exports/report-r11/report.md`) equals round 6's but for its new rows. Its
 numbers come from the binary `exports/robustness/bin/incentive-r11`, with its SHA-256 beside it. Every other number in
 this document is round 6's.
+
+Milestone 9 (round 8; labs #77 to #80, hub #34), of 2026-11-30, changed no default and refitted nothing
+(`exports/analysis-r12/notes.md`). Lab #77 made Outrage's level two world assumptions, neutral at their defaults:
+people's taste for writing Outrage (`world.outrage_preference`, default 0) and Outrage's toxicity
+(`world.outrage_toxicity`, default 0.28, the constant it replaces; model.md 4.1, 7.5, 11). Its control passed: at the
+defaults all 18 facts rows reproduce round 7's per-seed values on seeds 1 to 16 exactly, and the report on seeds 1 to 8
+is identical to round 7's. Lab #78 brought the Outrage level down to the field's in a diagnostic without refits and
+read the facts and the headline claims once there (4.7): no headline verdict changes, five facts verdicts do. Lab #79
+searched the literature for the bots' share of what people see and found no figure that counts (4.6, 9). Section 8
+records what became of round 7's recommendations and gives the new list. Round 8's numbers come from the binary
+`exports/robustness/bin/incentive-r12`, with its SHA-256 beside it, and are marked as the diagnostic's; every other
+number is as the paragraph above says.
 
 The differences against earlier rounds do not come from new worlds or seeds. Every sampled world keeps round 4's
 position in the hypercube and round 4's seeds (sample seed 1), but runs with the order of posts within a day fixed and
@@ -255,6 +267,25 @@ trimmed and showed (1e) at 2.03 (sd 0.27); not the registered size, and nothing 
 read both new checks on seeds 1 to 8 after the registered verdicts had decided the outcome (3.1). The integration
 test now judges fact 1's first three checks on its first two variants, as before lab #73.
 
+Milestone 9 (rules on labs #77 to #79, fixed on 2026-11-30 before any build or run of the round, after the owner had
+agreed to hub #33's recommendation) changed no default, band or check and refitted nothing:
+
+- **Lab #77, the Outrage level as two world assumptions,** neutral at their defaults and held by the robustness runs
+  (model.md 7.5, 11). The control, fixed with it: the facts on seeds 1 to 16 at the defaults equal round 7's per-seed
+  values exactly (`exports/robustness/r11-facts`) and the report on seeds 1 to 8 equals round 7's; a difference stops
+  the round. It passed (4.7).
+- **Lab #78, the Outrage-level diagnostic.** Two anchors, a step that moves only the two new assumptions, one reading
+  of the facts and of H1 to H7 and H9 on seeds 1 to 16 and of the nine presets on seeds 1 to 8, V1 to V10 unread. The
+  outcome rule, deciding nothing by itself: if every check of H1 to H7 and H9 keeps its interval verdict, the texts say
+  that the headline claims survive a field-anchored Outrage level in a diagnostic without refits and the absolute
+  level stays a documented limit; if any headline check changes its verdict, a model round with the re-anchored level
+  goes to the owner. The step was amended once on the issue, after the registered bisection had failed and before the
+  scan and any reading of facts or claims (4.7).
+- **Lab #79, the bots' share of exposure.** A search for a published share of what users of a mainstream platform see
+  (impressions, exposures or timeline items) that automated or inauthentic accounts wrote, in a general feed; shares of
+  accounts or posts count as context only. A figure that counts would go to the owner as a candidate in-sample target;
+  none means no target (4.6).
+
 Two checks need a dose, set as manipulation checks, not outcomes. V1's same-group down-ranking penalty is calibrated so
 that the treated's same-group impression share falls by a third, as in the field (53.7% to 36.2%), and V3's hiding
 threshold so that about 7% of the treated's impressions are hidden. Lab #70 re-set both at its constants on lab #31's
@@ -447,6 +478,12 @@ They are called living platforms below and come from `worlds.csv` and `checks.cs
 | | `v5/`, `bots.txt`, `harm-components.txt`, `harm-coexistence-vs-max.txt`, `presets/`, `presets-components.txt` |
 | Round 7's report, seeds 1 to 8 (lab #75) | `exports/report-r11/report.md` |
 | Milestone 8's notes | `exports/analysis-r11/notes.md` |
+| Round 8 (milestone 9): the control, the step and the scan (labs #77 and #78) | `exports/robustness/r12-control-facts/`, |
+| | `exports/report-r12/`, `exports/analysis-r12/step.out`, `step.log`, `scan.out`, `scripts/`; binary `exports/robustness/bin/incentive-r12` |
+| Round 8: the diagnostic's reading (lab #78) | `exports/robustness/r12-diag-facts/`, `r12-diag-headline/`, |
+| | `exports/analysis-r12/presets-diag/`, `verdicts.txt`, `presets-levels.md`; commands in `exports/robustness/r12-runs.sh` |
+| Round 8: the bots' share in the literature (lab #79) | `exports/analysis-r12/bots-literature.md` |
+| Milestone 9's notes | `exports/analysis-r12/notes.md` |
 | Round 5 (milestone 6): runs, diagnostic, analysis | `exports/robustness/r9-*`, `exports/recs6/`, `exports/analysis-r9/` |
 | Round 4 (milestone 5): runs and analysis | `exports/validation-r8/`, `exports/robustness/r8-*/`, `exports/analysis-r8/` |
 | Research for new checks, fact 1's and fact 3's sources (labs #52, #53, #55, #63) | `exports/research-r8/notes.md`, |
@@ -636,7 +673,10 @@ ratios 1.680 (1.610 to 1.750), a pass, beside Guess et al.'s 1.78 (uncivil conte
 is measured as the field measured it. On 8 seeds the report reads 1.439 (1.343 to 1.535) and 1.682 (1.556 to 1.853), the
 second undecided there; it read them after the registered verdicts. The whole-world ratio, 8.74 on 16 seeds and 8.48 on
 8, is the model's statement about two whole worlds after half a year of adaptation, which no field study measured; it is
-a reported row, not a check and not a known limit.
+a reported row, not a check and not a known limit. The match holds at the model's own Outrage level. At the field's
+level, in round 8's diagnostic without refits (4.7), both checks overshoot and fail on seeds 1 to 16: 2.151 (2.097 to
+2.205) in Milli et al.'s design and 2.181 (2.082 to 2.279) in Guess et al.'s, because with Outrage scarcer the
+engagement ranking concentrates it more. Without refits the model matches the field's ratio or its level, not both.
 
 Why the two differ, a descriptive reading after the verdict (the engagement ranking with the audit on, seeds 1 to 16,
 `exports/analysis-r11/audit-er`, script `exports/analysis-r11/scripts/audit_shares.py`; its per-seed ratios equal the
@@ -647,8 +687,10 @@ gives about 1.44 and the two worlds' different pools about six-fold: what author
 who follows whom. Most of the whole-world ratio is the worlds drifting apart, not the ranking. The absolute level stays
 a limit: a chronological feed in the engagement-ranking world shows 0.47 Outrage where Milli et al.'s chronological
 timelines show 18.4% anger and 8.5% out-group animosity, and the integrity preset's feed shows 0.38 Outrage impressions
-against the field's 13.5% political and 3.2% uncivil content (section 9). The ratios match; the levels do not
-(8.2, item 3).
+against the field's 13.5% political and 3.2% uncivil content (section 9). The ratios match at the model's level; the
+levels do not. Brought down to the field's level in a diagnostic without refits (lab #78; 4.7), every headline check
+keeps its verdict while fact 1's two field-design ratios overshoot (2.15 and 2.18), so the absolute level stays a
+documented limit (8.2, item 2).
 
 **Fact 3's polarisation in the field's design and unit is a known limit (labs #63 and #68, declared post hoc).** The old
 bound of 0.05, a relative difference between whole platforms over days 80 to 90, has no derivation; it is now a
@@ -708,7 +750,7 @@ and its users 0.598 of society. The default design's user share on day 365 fell 
 band, with two of eight seeds below 0.40 (seeds 0.385, 0.399, 0.417, 0.463, 0.525, 0.480, 0.417 and 0.424); its mean
 over the summary window fell from 0.548 to 0.477. The higher value of time drives more people off. The owner accepted
 the target as registered on 2026-11-30 (lab #76): 0.439 on the mean of seeds 1 to 8 on day 365, inside 0.4 to 0.9. At
-the next fixed point it becomes a constraint with a margin, judged on 16 seeds (8.2, item 8). It and fact 6 pull
+the next fixed point it becomes a constraint with a margin, judged on 16 seeds (8.2, item 2). It and fact 6 pull
 `time_cost` in opposite directions: fact 6's fit raised it from 0.03 to 0.07 in round 6, and the user share fell from
 0.520 to 0.439. Lab #44's check of
 saturation: society's polarisation under the default design is 0.421 at day 0, 0.442 at day 90, 0.483 at day 180 and
@@ -1222,7 +1264,7 @@ the counts the ranking reads are the likely reason (an inference). Lab #64 found
 every newest-first cut the day's bot posts came first (4.6). Lab #69 fixed that order; the collapse was not measured
 again at round 6's constants, though the strategy split above shows the adaptive farms still decide V5 across the
 revised ranges. Lab #51's pre-registration stands: a model change motivated by this diagnosis would make V5's extremes
-post hoc unless its strength came from an independent source (8.4, item 1).
+post hoc unless its strength came from an independent source (8.5, item 1).
 
 **Informedness: a break lowers it (V2) and removing reshares raises it (V10); both are judged in direction only.** The
 break lowers users' informedness, as in the field: raw -0.0131 (sd 0.0027 across seeds). Divided by the treated's spread
@@ -1249,7 +1291,7 @@ at least once, so they give no comparison of reshared items with original posts,
 
 No new test of informedness or of notes was found (lab #52). Nyhan et al. (2023)'s knowledge outcomes are nulls in SD
 units and fail the scale rule; Bergeron-Boutin et al. (2026) fail the scale and design rules; a ratio rule against V2's
-raw change was rejected as a yardstick built on a post hoc check. The search recorded two future options (8.4, item 3).
+raw change was rejected as a yardstick built on a post hoc check. The search recorded two future options (8.5, item 3).
 V1's runs compute the treated's informedness, which no one has read; a check on it must fix its band before it is
 opened.
 
@@ -1273,7 +1315,7 @@ as in round 5 (-0.4%), its mean now inside the band. The engagement ranking give
 the default's sign in 77% and 72%; the local median is -4.4% and the plausible median -2.9%, both inside the band's edge
 of -2%, and seed noise (seed share 0.67 locally, 28 of 33 failures within noise) scatters the worlds to both sides. The
 size the field found survives neither the jitter nor the belief ranges; whether the model's small effect lies inside or
-outside the band is a question of seeds (8.2, item 7). Under the conditions of 4.5 the check passes with bots at a tenth
+outside the band is a question of seeds (8.2, item 6). Under the conditions of 4.5 the check passes with bots at a tenth
 (-10.2%) and with nobody leaving (-6.1%) and fails with hostility's appeal at 0 (+4.6%). Round 5's diagnostic had
 predicted a pass under the neutral order before the refits (-8.1%); after them it stays undecided (4.6).
 
@@ -1608,11 +1650,21 @@ the current defaults):
 The old order gave the bots nearly two thirds of their share of a chronological feed and a third of their share of a
 ranked one, and it decided which feed showed more of them: the chronological one under the old order, the ranked one
 under the neutral order. At round 6's constants a viewer-day of the switched group holds 1.44 bot items of 8.17 on the
-chronological arm (direct 1.05, reshared 0.39, recommended 0) and 2.81 of 9.60 on the ranked arm (direct 1.42,
-reshared 0.91, recommended 0.49); ranked minus chronological, paired, +0.116 (+0.107 to +0.126). So the order fix cut
-the share and the refits moved it little. Bots are `population.bot_share` 0.05 of the accounts and post once a day
-each. Lab #74 set no band and no target: an in-sample target needs a field figure for the share of what people see
-that bots wrote, which the lab does not have; the owner decides (8.2, item 2).
+chronological arm (direct 1.05, reshared 0.39, recommended 0) and 2.81 of 9.60 on the ranked arm (direct 1.42, reshared
+0.91, recommended 0.49); ranked minus chronological, paired, +0.116 (+0.107 to +0.126). So the order fix cut the share
+and the refits moved it little. Bots are `population.bot_share` 0.05 of the accounts and post once a day each. Lab #74
+set no band and no target: an in-sample target needs a field figure for the share of what people see that bots wrote.
+Round 8 searched for one under lab #79's rule (`exports/analysis-r12/bots-literature.md`; 5 searches, 12 candidate
+figures): no figure counts. No study, platform or audit found publishes the share of impressions, exposures or timeline
+items that bots, spam or fake accounts wrote in a general feed of real users, so there is no target, and the model's
+0.292 ranked and 0.176 chronological stay documented as model outputs. What the search found counts accounts or posts,
+not exposure: the platforms' own account shares (Twitter's 10-K for 2021, false or spam accounts fewer than 5% of
+monetisable daily users; Meta 2019, about 5% of monthly active accounts fake), studies' account shares (Pfeffer et al.,
+arXiv 2301.11429, nearly 20% of 40 million active accounts on one day of Twitter in 2022 scored as likely bots; Ng and
+Carley, arXiv 2501.00855, about 20% across seven event datasets) and post shares (Pew 2018, 66% of tweeted links to
+popular sites from suspected bots; Luceri et al., the 2018 midterm debate, 2% of accounts wrote about 31% of tweets).
+The model's 5% of accounts matches the platforms' figures and lies below the academic 20%. Two leads stay unread (a
+refused fetch, and a figure cited only in a survey).
 
 **What the fix moved against round 5, and what the diagnostic had predicted.** Seeds 1 to 16, full size; "predicted"
 is round 5's diagnostic, the neutral order at round 5's constants (`exports/robustness/r9-c10-neutral-order`, recomputed
@@ -1654,6 +1706,131 @@ of fact 6 at the fitted value of time. With the order fixed, the backfire is gon
 harm index while harassment, misinformation and departures rise, 3.3), the misinformation shift keeps its direction and
 loses most of its size, and fact 6 holds again only through a refitted value of time. The coexistence claim, the
 amplification of outrage and the cost of a calmer feed did not depend on the order, as round 5 had said.
+
+### 4.7 The Outrage level (lab #78)
+
+**The question,** registered on lab #78 before any build or run (2.2): do the headline claims depend on the absolute
+Outrage level? In the engagement-ranking world the same viewers' shadow chronological feed shows 0.474 Outrage (lab #73;
+3.1) against Milli et al.'s 18.4% anger in chronological timelines, while the toxic share is anchored in sample through
+Outrage's toxicity of 0.28 (3.2). The levers are lab #77's two world assumptions (model.md 7.5, 11):
+`world.outrage_preference`, added to every archetype's intrinsic value of writing Outrage, and `world.outrage_toxicity`,
+Outrage's base toxicity, for people's and bots' posts alike. At their defaults, 0 and 0.28, they reproduce round 7
+exactly: all 18 facts rows on seeds 1 to 16 have round 7's per-seed values (`exports/robustness/r12-control-facts`
+against `r11-facts`), the report on seeds 1 to 8 is identical to round 7's (`exports/report-r12` against `report-r11`, 0
+lines differ; `exports/analysis-r12/scripts/control.py`), and the builder's small run (300 people, 60 days) gives daily
+files byte-identical to round 7's binary (`exports/analysis-r12/builder-check`).
+
+**The anchors,** fixed before any run, each the mean of seeds 1 to 8 at 2,000 people and 365 days: (a) the Outrage
+share of the engagement-ranking world's shadow chronological feed (lab #73's audit), pooled over the summary window:
+0.184 within 0.01, Milli et al.'s 18.4% anger in chronological timelines (Table 23, all tweets); (b) the integrity
+preset's toxic share over the summary window: its value at the defaults, measured first, 0.04194, within 5% (0.00210).
+At the defaults (a) reads 0.4773.
+
+**The registered step did not converge** (`exports/analysis-r12/step.out`, `step.log`). It was a bisection on the taste
+for (a) with the toxicity fixed, then on the toxicity for (b) with the taste fixed, repeated until both held, at most
+four cycles. A taste of -0.375 meets (a) (0.1840), but at that taste the integrity toxic share reached only 0.0202 at
+toxicity 1.0, and at toxicity 1.0 the shadow Outrage collapsed to 0.0083: very toxic Outrage is removed by the
+integrity preset's classifier and abandoned by authors. Later cycles ran to a degenerate pair (taste 0, toxicity 1.0:
+a world almost without Outrage), where no reading was taken. The toxic share is not monotone in the toxicity (at taste
+0: 0.0419 at 0.28, 0.0272 at 1.0), so the bisection could miss a crossing.
+
+**The amendment,** registered on lab #78 before the scan and before any reading of facts or claims: for each toxicity
+on a grid (0.28, 0.35, 0.42, 0.50, 0.60, 0.75 and 0.90) the taste is bisected over -1 to 1, the catalogue's range, to
+meet (a), and (b) is read at that pair; a crossing between grid points is refined by bisection on the toxicity along
+the curve; if no point reached (b), that the two anchors cannot hold at once would be the step's result, and the
+reading would wait for the owner. The curve (`exports/analysis-r12/scripts/scan.py`, `scan.out`):
+
+| Toxicity | Taste fitted to (a) | Integrity toxic share (b) |
+| --- | --- | --- |
+| 0.28 | -0.375 | 0.0131 |
+| 0.315 (refined) | -0.3125 | 0.0360 |
+| 0.3237 (refined) | -0.3125 | 0.0437 |
+| 0.3325 (refined) | -0.25 | 0.0544 |
+| 0.35 | -0.25 | 0.0762 |
+| 0.42 | -0.094 | 0.1511 |
+| 0.50 | +0.063 | 0.1523 |
+| 0.60 | +0.313 | 0.1171 |
+| 0.75 | +0.625 | 0.1134 |
+| 0.90 | +1.0, (a) not met (shadow 0.102) | 0.1957 |
+
+**The step's result:** `world.outrage_preference` -0.3125 and `world.outrage_toxicity` 0.3237; (a) reads 0.1753 and
+(b) 0.04366. The toxic share is steep in the toxicity near the anchor (0.036 at 0.315, 0.054 at 0.3325). Nothing else
+moved: no refit of the value of time, the contagion, the uptake, the price or the living income; the presets, the atlas
+and every band stay as they are.
+
+**The reading,** taken once at that pair (`exports/robustness/r12-runs.sh diagnostic`): the facts and the headline
+claims on seeds 1 to 16 (`exports/robustness/r12-diag-facts`, `r12-diag-headline`) against the default world's values
+(`r10-c0-baseline`, `r11-facts`), with verdicts by the 95% t intervals of the per-seed values
+(`exports/analysis-r12/scripts/verdicts.py`, `verdicts.txt`); V1 to V10 stay unread. Every check of H1 to H7 and H9
+passes at both levels:
+
+| Check | Default | Re-anchored |
+| --- | --- | --- |
+| H1 harm index, Q&B vs ER, relative | -0.834 | -0.669 |
+| H1 engagement index, relative | -0.221 | -0.185 |
+| H2 survey, ER minus Q&B | +0.0086 | +0.0076 |
+| H2 wellbeing of ever-users, ER minus Q&B | -0.098 | -0.050 |
+| H3 toxic, threshold 0.3 / default | 0.071 | 0.033 |
+| H3 false positives, threshold 0.3 / default | 13.5 | 16.7 |
+| H4 harm index, trap solution minus ER | -0.178 | -0.136 |
+| H4 engagement index, trap solution / ER | 1.161 | 1.088 |
+| H5 engagement, intensity 1 / 0.6 | 1.291 | 1.211 |
+| H5 wellbeing, intensity 1 minus 0.6 (band below 0.01) | -0.015 | +0.003 (-0.0005 to 0.0064) |
+| H6 engagement, last 95 days, ER / Q&B | 1.276 | 1.227 |
+| H7 harassment, report trust 1 minus 0 | -2.42 | -4.33 |
+| H9 engagement, coexistence / Max | 0.835 | 0.944 |
+| H9 harm index, coexistence / Max | 0.160 | 0.281 |
+| H9 engagement, coexistence / ER | 1.471 | 1.397 |
+| H9 harm index, coexistence / ER | 0.207 | 0.247 |
+
+**The outcome by lab #78's rule:** no headline verdict changes, so the headline claims survive a field-anchored Outrage
+level in a diagnostic without refits, and the absolute level stays a documented limit; the rule calls for no model
+round. H5's wellbeing check comes closest to its bound (upper end 0.0064 against 0.01). Since nothing was refitted,
+every difference mixes the lower level with a calibration made at the higher one.
+
+**Facts: five verdicts change** (default to re-anchored, seeds 1 to 16):
+
+- Fact 1 in Milli et al.'s design (1d): 1.436 (1.387 to 1.486), pass, to 2.151 (2.097 to 2.205), fail.
+- Fact 1 in Guess et al.'s design (1e), per-seed ratios: 1.680 (1.610 to 1.750), pass, to 2.181 (2.082 to 2.279),
+  fail.
+- Fact 3's polarisation (known limit): -0.039, undecided, to -0.072 (-0.088 to -0.056), fail.
+- Fact 6, the break's wellbeing gain: 0.062 (0.030 to 0.093), pass, to 0.046 (0.009 to 0.083), undecided.
+- Fact 2's rise: 0.141 (0.131 to 0.152), undecided, to 0.049 (0.043 to 0.055), pass; its learning check stays a pass
+  (0.102 to 0.017).
+
+Unchanged verdicts: fact 1's direction (0.593 to 0.341) and reflective value (0.221 to 0.105); fact 3's time, toxic and
+misinformation checks (the misinformation ratio stays undecided); facts 4, 5 and 7. The whole-world ratio (reported),
+as the mean of the per-seed ratios, rises from 8.96 to 24.2.
+
+**Reading.** With Outrage scarcer, the engagement ranking concentrates it more, so the ratio that matched the field at
+the model's own level overshoots at the field's level. The model matches the field's level or the field's ratio, not
+both, without refits: a model round that re-anchored the level would also have to weaken the ranking's pull toward
+Outrage (hostility's appeal, which fact 2's rise depends on; at the re-anchored level fact 2 passes with room) and refit
+the value of time for fact 6. That is a refinement of realism; the headline does not depend on it (8.2, item 2).
+
+**The levels.** The nine presets on seeds 1 to 8 at both levels (`exports/analysis-r12/presets-diag` against
+`exports/analysis-r11/presets`; `exports/analysis-r12/scripts/presets_levels.py`, `presets-levels.md`), default to
+re-anchored; Outrage impressions and posts are shares, harassment is per 1,000 users and users are the share of society:
+
+| Preset | Outrage impressions | Outrage posts | Attack posts | Toxic | Harassment | Users | Engagement | Harm index |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ER | 0.679 -> 0.375 | 0.451 -> 0.153 | 0.016 -> 0.029 | 0.128 -> 0.088 | 3.89 -> 6.00 | 0.477 -> 0.565 | 0.163 -> 0.152 | 0.345 -> 0.228 |
+| Chrono | 0.080 -> 0.014 | 0.182 -> 0.053 | 0.014 -> 0.021 | 0.009 -> 0.003 | 3.17 -> 4.68 | 0.470 -> 0.476 | 0.097 -> 0.094 | 0.072 -> 0.075 |
+| Q&B | 0.016 -> 0.013 | 0.172 -> 0.061 | 0.017 -> 0.026 | 0.0004 -> 0.0016 | 3.38 -> 5.34 | 0.628 -> 0.616 | 0.126 -> 0.124 | 0.053 -> 0.072 |
+| Calm | 0.194 -> 0.096 | 0.196 -> 0.062 | 0.011 -> 0.017 | 0.022 -> 0.017 | 1.13 -> 2.43 | 0.547 -> 0.547 | 0.108 -> 0.101 | 0.261 -> 0.243 |
+| Sub | 0.012 -> 0.013 | 0.159 -> 0.058 | 0.015 -> 0.024 | 0.0004 -> 0.0017 | 2.81 -> 4.92 | 0.648 -> 0.635 | 0.125 -> 0.122 | 0.046 -> 0.068 |
+| Paid | 0.841 -> 0.402 | 0.574 -> 0.172 | 0.016 -> 0.027 | 0.177 -> 0.114 | 3.98 -> 6.00 | 0.383 -> 0.537 | 0.154 -> 0.147 | 0.459 -> 0.260 |
+| Integrity | 0.383 -> 0.289 | 0.321 -> 0.120 | 0.025 -> 0.047 | 0.042 -> 0.044 | 9.05 -> 14.91 | 0.598 -> 0.581 | 0.157 -> 0.143 | 0.314 -> 0.309 |
+| Max | 0.753 -> 0.277 | 0.499 -> 0.137 | 0.020 -> 0.032 | 0.171 -> 0.061 | 8.63 -> 11.85 | 0.596 -> 0.686 | 0.283 -> 0.225 | 0.445 -> 0.206 |
+| Coexist | 0.246 -> 0.111 | 0.294 -> 0.083 | 0.010 -> 0.013 | 0.019 -> 0.017 | 1.96 -> 2.78 | 0.747 -> 0.746 | 0.236 -> 0.210 | 0.071 -> 0.057 |
+
+- The engagement ranking's Outrage share of posts falls from 0.451 to 0.153, near the field's 18% anger; the integrity
+  feed still shows 0.289 Outrage impressions against the field's 13.5% political and 3.2% uncivil content.
+- More people stay on the hostile designs (ER 0.477 to 0.565, Max 0.596 to 0.686); the coexistence preset stays at
+  0.746, so its lead in users narrows but stays (H9 against ER 1.397).
+- **A side effect of the lever:** harassment rises in every preset, because the taste lowers only the Outrage style, so
+  hostile authors (trolls above all) shift to Attack posts, which roughly double (ER 0.016 to 0.029, integrity 0.025 to
+  0.047). A model round would have to treat Outrage and Attack together (8.2, item 2).
 
 ## 5. Stability (local)
 
@@ -2169,12 +2346,12 @@ ranges, H2 -9 points and H1 and H8 +7, about one to two standard errors of a dif
 ## 7. Overall assessment
 
 Milestone 6 rewrote this assessment from the record as it stood after the review; milestone 7 updated it after a model
-round (`exports/analysis-r10/notes.md`), and milestone 8 after round 7's measurements and the owner's decisions
-(`exports/analysis-r11/notes.md`). It keeps the order lab #57 set: the count as registered first, then the
-conditions under which each result holds, then the hold shares across sampled worlds, quoted as "plausible" and
-"revised" (the non-degenerate worlds). Every number is for 2,000 people, now also the browser build's start, and 365
-days unless it says otherwise. On the living platforms of lab #49 the shares of the results listed below as trusted lie
-within 6 points of the revised ones.
+round (`exports/analysis-r10/notes.md`), milestone 8 after round 7's measurements and the owner's decisions
+(`exports/analysis-r11/notes.md`), and milestone 9 after round 8's diagnostic (`exports/analysis-r12/notes.md`). It
+keeps the order lab #57 set: the count as registered first, then the conditions under which each result holds, then
+the hold shares across sampled worlds, quoted as "plausible" and "revised" (the non-degenerate worlds). Every number
+is for 2,000 people, now also the browser build's start, and 365 days unless it says otherwise. On the living
+platforms of lab #49 the shares of the results listed below as trusted lie within 6 points of the revised ones.
 
 Round 6 in one paragraph. The owner's decisions retired H8, made the coexistence design a preset, set the browser's
 start at 2,000 people and re-derived facts 1 and 3 from the field. The model round fixed the order of posts within a day
@@ -2191,13 +2368,24 @@ ranking on all five, and every design of the 5% set is mixed. The bots wrote 0.2
 and 0.176 of its chronological one at round 6's constants. The owner kept fact 3's polarisation a known limit and
 accepted the users target.
 
+Round 8 in one paragraph. It changed no default and refitted nothing. Outrage's level became two world assumptions,
+neutral at their defaults, and a diagnostic brought it down to the field's (the engagement-ranking world's shadow
+chronological feed from 0.477 to 0.175 Outrage, against Milli et al.'s 18.4% anger) with the integrity preset's toxic
+share held at its value. There every check of H1 to H7 and H9 keeps its verdict on 16 seeds: the headline claims
+survive a field-anchored Outrage level in a diagnostic without refits. Five facts verdicts change; fact 1's two
+field-design ratios overshoot (2.15 and 2.18), so the model matches the field's ratio or its level, not both, without
+refits. Lowering only Outrage shifts hostile authors to Attack posts. A literature search found no field figure for
+the bots' share of what people see (4.6, 4.7).
+
 **In sample** the lab fits what it was tuned on: every required fact holds on the seed means and every headline claim at
 the defaults. On 16 seeds 13 of the 15 fact checks pass (fact 2's rise and fact 3's misinformation ratio are undecided
 on their bands' edges) and all 16 checks of H1 to H7 and H9, and the prevalence target under the integrity preset is met
 on its mean (0.0394 against 2.2% to 4.2%; interval 0.031 to 0.048), as is the default design's user share on day 365, at
 its edge (0.439 against 0.4; accepted as registered by the owner). Fact 1's size agrees with the field in the field's
 designs (1.44 and 1.67 against the field's 1.0 to 1.8); the ratio of two whole worlds, 8.74, is a reported row, which
-no field study measured, and the absolute Outrage level of the model's feeds stays far above the field's. One fact
+no field study measured, and the absolute Outrage level of the model's feeds stays far above the field's. Brought down
+to the field's level in a diagnostic without refits, every headline check keeps its verdict, while fact 1's two
+field-design ratios overshoot (2.15 and 2.18; 4.7). One fact
 carries a known limit against the field: treated people's polarisation on a chronological feed falls by about 0.04 SD
 in three months, outside the field's interval of ±0.03 (fact 3, declared a known limit after its value was known and
 kept so by the owner). Learning from likes alone now gives about half of fact
@@ -2228,8 +2416,9 @@ depends on:
   chronological feed in every jittered and plausible world and 99% of revised ones, and lower reflective value in 70%
   to 100%. The amplification does not depend on the order of posts within a day (0.576 under the old order, 0.593 after
   the fix), and it is there at every size and with every mechanism off; with hostility's appeal at 0 it shrinks to
-  0.119 and the reflective cost fails. Its size in the field's designs lies inside the field's 1.0 to 1.8 (1.44 and
-  1.67 on 16 seeds, default world only); the whole-world 8.74 is mostly the two worlds drifting apart (3.1).
+  0.119 and the reflective cost fails. Its size in the field's designs lies inside the field's 1.0 to 1.8 at the
+  model's own Outrage level (1.44 and 1.67 on 16 seeds, default world only) and overshoots at the field's level (2.15
+  and 2.18, 4.7); the whole-world 8.74 is mostly the two worlds drifting apart (3.1).
 - **A calmer feed cuts the harm index by more than half, at a cost in engagement (H1).** By component it lowers four
   of the five harms and leaves harassment level (3.3). The index's cut (-84%) holds at every size
   and horizon tried, with adaptation off, with habit at 0, with bots at a tenth and with nobody leaving, and in every
@@ -2295,7 +2484,9 @@ at the defaults only (V4; 93%, 72%).
 - the absolute level of Outrage in feeds: a chronological feed in the engagement-ranking world shows 0.47 Outrage
   where Milli et al.'s chronological timelines show 18.4% anger and 8.5% out-group animosity; the ratios match the
   field, the levels do not (3.1), and the ratio of two whole worlds (8.74) is the model's own statement, which no field
-  study measured;
+  study measured. The headline claims survive the field's level in a diagnostic without refits, but there fact 1's
+  field-design ratios overshoot (2.15 and 2.18) and lowering only Outrage shifts hostile authors to Attack posts: the
+  model matches the field's ratio or its level, not both, without refits (4.7);
 - polarisation under a chronological feed below the field's resolution: the model's -0.04 SD lies outside the field's
   ±0.03 (fact 3's known limit, declared post hoc);
 - numbers at another size than 2,000 people or another horizon than a year: four checks change their verdict with the
@@ -2306,7 +2497,8 @@ at the defaults only (V4; 93%, 72%).
 - the make-up of the realistic feed: under the integrity preset Outrage posts are 0.380 of impressions, where the field
   reports 13.5% political and 3.2% uncivil content; bots wrote 0.292 of the switched group's ranked feed and 0.176 of
   its chronological one at round 6's constants (lab #74; 0.40 to 0.46 under the old order), from 0.05 of the accounts,
-  and no field figure for that share of exposure is known (4.6);
+  and a literature search found no field figure for that share of exposure, only shares of accounts and posts
+  (lab #79; 4.6);
 - the see-less penalty as a net effect: it lowers the harm index by about a sixth because it cuts toxic impressions to
   a quarter, while harassment doubles, misinformation more than doubles and a fifth of the users leave, so whether it is
   less harm depends on the harm index's weights (3.3);
@@ -2326,7 +2518,61 @@ at the defaults only (V4; 93%, 72%).
 
 ## 8. Recommendations
 
-### 8.1 Round 6's recommendations and what happened to them
+### 8.1 Round 7's recommendations and what happened to them
+
+Milestone 8's update (round 7) ended in eight recommendations and two open decisions for the owner (the previous
+version of 8.2, in the git history). The owner agreed on 2026-11-30 to hub #33's recommendation, and milestone 9 took up
+items 2 and 3 as labs #77 to #79 (`exports/analysis-r12/notes.md`). Item by item:
+
+1. **C4 and the next chain.** Still open (8.2, item 1).
+2. **The bots' share.** No target. Lab #79 searched the literature and found no field figure for the share of what
+   people see that bots wrote, only shares of accounts and posts, so the model's 0.292 ranked and 0.176 chronological
+   stay documented as model outputs (4.6), and the item leaves the list.
+3. **The absolute Outrage level.** Tested by a diagnostic without refits (labs #77 and #78; 4.7): with the level
+   re-anchored to the field, every check of H1 to H7 and H9 keeps its verdict on 16 seeds, so the headline survives.
+   Five facts verdicts change, among them fact 1's two field-design ratios, which overshoot (2.15 and 2.18); the level
+   stays a documented limit, and a model round of realism is the owner's decision (8.2, item 2).
+4. **A test of adaptation.** Not done (8.2, item 3).
+5. **Counts that scale with the society (C3).** Not done (8.2, item 4).
+6. **C5, C2 and C6.** Not fixed; documented as limits in section 9 (8.2, item 5).
+7. **Still deferred.** Exposure effects on writing and seed counts for the undecided checks (8.2, item 6).
+8. **The users target as a constraint with a margin.** Unchanged, since no fixed point ran; it is now a constraint of
+   the outrage-level round (8.2, item 2).
+
+The two open decisions: an in-sample target for the bots' share (none, for want of a field figure, lab #79) and the
+structure behind the absolute Outrage level (the headline does not depend on it; a model round of realism, without
+urgency from the claims, 8.2, item 2).
+
+### 8.2 New recommendations
+
+In order of priority. A change tuned on a V check makes that check in-sample; V1 to V10 stay unread while anything is
+tuned.
+
+1. **C4 with the next chain, as a measurement round.** Wrongful sanctions without bot posts in the harm index, then
+   every harm number regenerated (lab #75).
+2. **The Outrage level, as a model round of realism, not of the headline** (4.7). Re-anchor Outrage and Attack
+   together, since lowering Outrage alone shifts hostile authors to Attack posts; weaken hostility's appeal until fact
+   1's field-design ratios fit at the field's level; refit the value of time (fact 6); the users target as a
+   constraint with a margin, judged on 16 seeds (3.2). The owner's decision, with no urgency from the claims: every
+   headline check keeps its verdict at the field's level without refits.
+3. **A test of adaptation.** Nothing in V1 to V10 tests learning, imitation or the contagion. Either a field result on
+   how authors' output follows reward or exposure, with a band fixed before the run, or fact 2 said to rest on its
+   in-sample fit alone.
+4. **Counts that scale with the society (C3: brigade targets first),** now that 2,000 people is the size everywhere.
+5. **C5, C2 and C6,** fixed in a later model round or kept as documented limits (section 9).
+6. **Still deferred.** Exposure effects on writing: which channels between what people see and what they write the
+   model lacks, with any new strength set on in-sample sources, not on V3 or V1. Seed counts for the undecided checks
+   (now fact 2's rise and fact 3's misinformation ratio on 16 seeds, and V1's toxic share, V4, V9 and V10's
+   misinformation): by the corrected rule, a margin of interest fixed in advance from the field, one run on a fresh
+   seed block at the count that gives 80% power, and no further runs.
+
+The bots' exposure share leaves the list: no field figure exists to anchor it (lab #79). The owner's decision that
+this round leaves open: the outrage-level model round (item 2).
+
+### 8.3 Round 6's recommendations and what happened to them (history)
+
+This is 8.1 of the version after milestone 8, kept as the record of that round; its references to 8.2 mean round 7's
+list, whose outcomes are in 8.1 above.
 
 Milestone 7's update (round 6) ended in eight recommendations and three open decisions for the owner (the previous
 version of 8.2, in the git history). The owner accepted hub #32's recommendations on 2026-11-30, and milestone 8 took
@@ -2360,34 +2606,7 @@ scales (presentation choices, claims per component, lab #75). Also decided on 20
 as registered (0.439 on the mean of seeds 1 to 8 on day 365, inside 0.4 to 0.9) and becomes a constraint with a margin
 on 16 seeds at the next fixed point (3.2; 8.2, item 8).
 
-### 8.2 New recommendations
-
-In order of priority. A change tuned on a V check makes that check in-sample; V1 to V10 stay unread while anything is
-tuned.
-
-1. **C4 and the next chain.** Wrongful sanctions without bot posts in the harm index, then every harm number
-   regenerated (lab #75).
-2. **The bots' share.** An in-sample target for the share of what people see that bots wrote, if a field figure for
-   it is found: the owner's decision (4.6).
-3. **The absolute Outrage level.** The ratios match the field and the levels do not (3.1): a chronological feed in the
-   engagement-ranking world shows 0.47 Outrage against the field's 18.4% anger and 8.5% out-group animosity. Lowering
-   it needs a change of structure, since hostility's appeal is tied to fact 2's rise.
-4. **A test of adaptation.** Nothing in V1 to V10 tests learning, imitation or the contagion. Either a field result on
-   how authors' output follows reward or exposure, with a band fixed before the run, or fact 2 said to rest on its
-   in-sample fit alone.
-5. **Counts that scale with the society (C3: brigade targets first),** now that 2,000 people is the size everywhere.
-6. **C5, C2 and C6,** fixed in a later model round or kept as documented limits (section 9).
-7. **Still deferred.** Exposure effects on writing: which channels between what people see and what they write the
-   model lacks, with any new strength set on in-sample sources, not on V3 or V1. Seed counts for the undecided checks
-   (now fact 2's rise and fact 3's misinformation ratio on 16 seeds, and V1's toxic share, V4, V9 and V10's
-   misinformation): by the corrected rule, a margin of interest fixed in advance from the field, one run on a fresh
-   seed block at the count that gives 80% power, and no further runs.
-8. **The users target as a constraint with a margin** at the next fixed point, judged on 16 seeds (3.2).
-
-The owner's decisions that this round leaves open: an in-sample target for the bots' share (item 2) and the structure
-behind the absolute Outrage level (item 3).
-
-### 8.3 Round 5's recommendations and what happened to them (history)
+### 8.4 Round 5's recommendations and what happened to them (history)
 
 This is 8.1 of the version after milestone 7, kept as the record of that round.
 
@@ -2423,10 +2642,10 @@ The five open decisions: the browser's default population (2,000, lab #65); the 
 design 34 as a named preset (`coexistence`, lab #66); fact 1's band and fact 3's bound (re-derived, lab #68, with fact
 3's new check a known limit by the owner's later decision); H8's standing (retired, lab #67).
 
-### 8.4 Round 4's recommendations and what happened to them (history)
+### 8.5 Round 4's recommendations and what happened to them (history)
 
 This is 8.1 of the version after milestone 6, kept as the record of that round; its references to 8.2 mean round 5's
-list, whose outcomes are in 8.3 above.
+list, whose outcomes are in 8.4 above.
 
 Milestone 5's update (round 4) ended in seven recommendations (the previous version of 8.2, in the git history). They
 were drafted into a plan (`exports/plan-r9/plan.md`), which the adversarial review of 2026-11-29
@@ -2455,7 +2674,7 @@ Added by the review and done in that round: the scorecard as registered (lab #57
 (lab #58; 4.5), H9 (lab #59; 3.3), V1's time in the field's unit (lab #62; 4.1) and the second code pass (lab #64; 4.6
 and section 9).
 
-### 8.5 Milestone 5's items and what they achieved (history)
+### 8.6 Milestone 5's items and what they achieved (history)
 
 This is 8.1 of the version after milestone 5, kept as the record of that round; its references to 8.1 and 8.2 mean
 the sections of that time.
@@ -2478,7 +2697,7 @@ Its review dropped item 9.
    crowding human posts out of ranked feeds on emptied platforms. Not achieved: why the ranking prefers bot posts.
 3. **New genuine tests of notes and informedness (lab #52, M4's item 2).** Done as a search under acceptance rules fixed
    first. Achieved: a recorded "no candidate passes" and two future options (they became round 4's recommendation
-   3; 8.4). No check was added.
+   3; 8.5). No check was added.
 4. **A share propensity for news, source first (lab #53, M4's item 3).** Done as a source search. Achieved: no figure
    for the news share of reshares against original posts exists in Gonzalez-Bailon et al. (2024) or elsewhere found, so
    no proposal went to the owner and the model's share term stays; V10's informedness keeps its explained wrong sign.
@@ -2492,7 +2711,7 @@ Its review dropped item 9.
    `validate --seeds N` reuses the seen seeds 1 to N, and that a count whose half-width equals the gap decides only
    about half the time; a sound version needs a fresh seed block and power, some 3,000 seeds for V9 and 900 for V1's
    toxic share at M4's values, for verdicts on a band's edge whose substance is already known. The corrected rule became
-   round 4's recommendation 5 (8.4), which is still deferred (8.2, item 8).
+   round 4's recommendation 5 (8.5), which is still deferred (8.2, item 8).
 
 ## 9. Limits of this validation
 
@@ -2552,7 +2771,8 @@ Its review dropped item 9.
   worlds design and run settings (population size, run length, post lifetime) are not varied, and results depend on the
   run length (model.md 16); milestones 6 and 7 varied the size and the run length for the default world only (4.5).
   Lab #49's living-platform condition removes only half of the degenerate worlds (6.3). The documented ranges were not
-  rerun, nor the checking habits world at the current constants.
+  rerun, nor the checking habits world at the current constants. The two Outrage-level assumptions of lab #77 are held
+  at their defaults in every mode too, their ranges unset until a model round (model.md 11).
 - **The diagnostics.** Labs #51 and #54 made 288 full-size runs on a frozen build of lab #50's model with
   measurement-only metrics, every other daily column checked bit for bit (`exports/analysis-r8/notes.md`); they were
   not repeated after the order fix. Lab #51's 40 worlds were drawn from M4's run and stratified on M4's outcome, so
@@ -2623,16 +2843,27 @@ Its review dropped item 9.
   app's check on 8 seeds in Compare runs seeds 9 to 16. The searches never ran on them, but the presets were chosen
   among the searches' finds on full-size runs of exactly these seeds, so for them the check is not independent. Seeds 17
   to 32 (the review, round 5) and 33 to 48 (labs #60 and #71) gave the same picture.
-- **The integrity preset's feed.** Outrage posts are 0.380 of its impressions at round 6's constants; the field
-  reports 13.5% political and 3.2% uncivil content. Bots wrote 0.40 of what its readers saw under the old order, and at
-  round 6's constants 0.292 (0.274 to 0.309) of the switched group's ranked feed and 0.176 (0.162 to 0.189) of its
-  chronological one (lab #74, seeds 1 to 16; round 5's diagnostic 0.275 and 0.165), from 0.05 of the accounts. No band
-  or target is set: the lab knows no field figure for the share of exposure from bots, and the decision is the
-  owner's (8.2, item 2). Every V check and facts 3, 6 and 7 are judged on this feed (4.3).
+- **The integrity preset's feed.** Outrage posts are 0.380 of its impressions at round 6's constants, and 0.289 at the
+  field-anchored level of round 8's diagnostic (4.7); the field reports 13.5% political and 3.2% uncivil content. Bots
+  wrote 0.40 of what its readers saw under the old order, and at round 6's constants 0.292 (0.274 to 0.309) of the
+  switched group's ranked feed and 0.176 (0.162 to 0.189) of its chronological one (lab #74, seeds 1 to 16; round 5's
+  diagnostic 0.275 and 0.165), from 0.05 of the accounts. No band or target is set: a literature search found no field
+  figure for the share of exposure from bots, only shares of accounts (fewer than 5% to about 5% by the platforms' own
+  figures, about 20% in academic studies) and of posts, so the shares stay model outputs (lab #79; 4.6). Every V check
+  and facts 3, 6 and 7 are judged on this feed (4.3).
 - **Known limits of the facts.** Since lab #73 one: fact 3's polarisation in the field's design (-0.039 against -0.03
   to +0.03), undecided with its mean outside the band, declared after its value was known (2.2, 3.1) and kept a known
   limit by the owner on 2026-11-30, with no calibration target (lab #76). Fact 1's size, a known limit from lab #68 to
   lab #73, agrees with the field in the field's designs (1.436 and 1.668); its whole-world ratio (8.74) is a reported
   row, and the absolute Outrage level of the model's feeds stays far above the field's (0.47 in a chronological feed
-  of the engagement-ranking world against 18.4% anger in Milli et al.'s chronological timelines; 3.1). Lab #73's
-  checks were run on the default world alone, not across worlds or under the conditions.
+  of the engagement-ranking world against 18.4% anger in Milli et al.'s chronological timelines; 3.1). At the
+  field's level, in a diagnostic without refits, fact 1's two field-design checks fail (2.151 and 2.181) and so does
+  fact 3's polarisation (-0.072), while every headline check keeps its verdict (4.7). Lab #73's checks were run on the
+  default world alone, not across worlds or under the conditions.
+- **The Outrage-level diagnostic (lab #78).** One reading at one pair of the two new assumptions, with nothing
+  refitted, so every difference mixes the lower level with a calibration made at the higher one; the facts and claims
+  on seeds 1 to 16, the presets on 8, V1 to V10 unread, the default world alone. The registered bisection did not
+  converge, and the step was amended on the issue before the scan and before any reading (4.7). The integrity
+  preset's toxic share is steep in the toxicity near the anchor (0.036 at 0.315, 0.054 at 0.3325). The taste lowers
+  only the Outrage style, so hostile authors shift to Attack posts, which roughly double, and harassment rises in
+  every preset: the diagnostic's world has less Outrage and more Attack than the default world.

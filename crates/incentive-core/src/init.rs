@@ -19,7 +19,8 @@ pub(crate) fn build_world(config: &Config) -> World {
             let mut race = rng::stream_rng(seed, 0, i as u64, Stream::Archetype);
             let archetype = draw_archetype(&mut race, shares);
             let mut rng = rng::stream_rng(seed, 0, i as u64, Stream::Population);
-            let mut person = Person::new(draw_traits(&mut rng, archetype));
+            let traits = draw_traits(&mut rng, archetype, config.world.outrage_preference);
+            let mut person = Person::new(traits);
             person.state.polish_value = initial_polish_values(config.world.choice_temperature);
             person
         })

@@ -774,4 +774,63 @@ mod tests {
                 .is_ok()
         );
     }
+
+    /// The Outrage level's two assumptions (lab #77): their defaults, their
+    /// catalogue ranges, which validation enforces, and old files without
+    /// them, which take the defaults.
+    #[test]
+    fn the_outrage_level_assumptions_default_and_validate() {
+        let config = Config::default();
+        assert_eq!(config.world.outrage_preference, 0.0);
+        assert_eq!(config.world.outrage_toxicity, 0.28);
+        assert_eq!(
+            config.world.outrage_toxicity,
+            crate::content::Style::Outrage.profile().toxicity
+        );
+        let range = |path: &str| params::param(path).map(|p| p.kind);
+        assert_eq!(
+            range("world.outrage_preference"),
+            Some(params::ParamKind::Range {
+                min: -1.0,
+                max: 1.0,
+                step: 0.05
+            })
+        );
+        assert_eq!(
+            range("world.outrage_toxicity"),
+            Some(params::ParamKind::Range {
+                min: 0.0,
+                max: 1.0,
+                step: 0.01
+            })
+        );
+        for (assignment, ok) in [
+            ("world.outrage_preference=-1", true),
+            ("world.outrage_preference=1", true),
+            ("world.outrage_preference=-1.5", false),
+            ("world.outrage_preference=1.5", false),
+            ("world.outrage_toxicity=0", true),
+            ("world.outrage_toxicity=1", true),
+            ("world.outrage_toxicity=-0.1", false),
+            ("world.outrage_toxicity=1.1", false),
+        ] {
+            let mut c = Config::default();
+            assert_eq!(c.set_assignment(assignment).is_ok(), ok, "{assignment}");
+        }
+        let mut c = Config::default();
+        c.world.outrage_toxicity = 1.2;
+        assert!(matches!(c.validate(), Err(ConfigError::OutOfRange { .. })));
+        let mut c = Config::default();
+        c.world.outrage_preference = -2.5;
+        assert!(matches!(c.validate(), Err(ConfigError::OutOfRange { .. })));
+        // A full file written before lab #77, without the two keys.
+        let mut old: serde_json::Value =
+            serde_json::from_str(&config.to_json_pretty()).unwrap_or_default();
+        let world = old.get_mut("world").and_then(|w| w.as_object_mut());
+        assert!(world.is_some_and(|w| {
+            w.remove("outrage_preference").is_some() && w.remove("outrage_toxicity").is_some()
+        }));
+        let parsed = Config::from_json(&old.to_string());
+        assert_eq!(parsed.ok(), Some(config));
+    }
 }

@@ -243,8 +243,10 @@ pub enum Command {
     /// interruption_cost (off by the owner's decision, docs/model.md 6.1 and
     /// 13.2), base_session_items (the session length, held by lab #35 for the
     /// same reason: like the checking habits it sets the time scale at which
-    /// every per-impression rate was calibrated), and every run and design
-    /// setting and the rest of the population.
+    /// every per-impression rate was calibrated), outrage_preference and
+    /// outrage_toxicity (the Outrage level, lab #78's diagnostic levers,
+    /// their ranges unset until a model round: lab #77), and every run and
+    /// design setting and the rest of the population.
     ///
     /// Local: each varied number with a nonzero default is multiplied by
     /// U(1 - jitter, 1 + jitter) and clamped to its catalogue range; those

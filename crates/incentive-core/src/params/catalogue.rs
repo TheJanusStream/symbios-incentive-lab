@@ -115,7 +115,7 @@ const BOT_STRATEGIES: &[ChoiceInfo] = &[
 use ParamGroup as G;
 
 #[rustfmt::skip]
-pub(super) const PARAMS: [ParamInfo; 99] = [
+pub(super) const PARAMS: [ParamInfo; 101] = [
     design("design.w_like", "Like weight", G::Ranking, range(0.0, 3.0, 0.1),
         "How much the feed favours posts it predicts you will like, the core signal of engagement-ranked feeds."),
     design("design.w_reply", "Reply weight", G::Ranking, range(0.0, 3.0, 0.1),
@@ -206,6 +206,8 @@ pub(super) const PARAMS: [ParamInfo; 99] = [
         "How much being pulled back into the app by a notification costs, beyond the time spent there: the broken concentration of each visit a notification starts."),
     world("world.wrongful_sanction_cost", "Wrongful sanction cost", G::Harm, range(0.0, 2.0, 0.05),
         "How much it hurts to have a harmless post removed or pushed down by mistake, felt like harassment and more by vulnerable people."),
+    world("world.outrage_toxicity", "Outrage toxicity", G::Harm, range(0.0, 1.0, 0.01),
+        "How toxic a typical outrage post, hostility toward the other group, is before its author's temperament adds to it; a post above 0.5 counts as toxic."),
     world("world.learning_rate", "Learning rate", G::Learning, range(0.0, 0.5, 0.01),
         "How fast authors learn which kinds of posts get rewarded; zero freezes everyone's style."),
     world("world.imitation_rate", "Imitation rate", G::Learning, range(0.0, 0.1, 0.005),
@@ -226,6 +228,8 @@ pub(super) const PARAMS: [ParamInfo; 99] = [
         "How much strikes, suspensions and bans put people off the kind of post that drew them, beyond losing the post."),
     world("world.exposure_contagion", "Exposure contagion", G::Learning, range(0.0, 1.0, 0.01),
         "How much seeing hostile posts makes people write them: the hostile share of what an author saw the day before raises the appeal of Outrage and Attack in what they write today."),
+    world("world.outrage_preference", "Taste for outrage", G::Learning, range(-1.0, 1.0, 0.05),
+        "How much everyone enjoys writing posts against the other group, before any reward: below zero people write fewer of them, above zero more."),
     world("world.habit_gain", "Habit gain", G::Habit, range(0.0, 0.3, 0.01),
         "How fast engaging sessions turn opening the app into a habit."),
     world("world.stop_bias", "Stopping tendency", G::Habit, range(-5.0, 0.0, 0.1),

@@ -1487,8 +1487,9 @@ fn print_header(
     let names: Vec<&str> = varied.iter().map(|v| short(v.info.path)).collect();
     outln!(
         "Varied ({}): {}.\nKept at their defaults: {} (the checking habits, the interruption cost and the \
-         session length change the model's time scale: docs/model.md, 6.1, 11 and 13.2, lab #35), and every \
-         run and design setting and the rest of the population.",
+         session length change the model's time scale: docs/model.md, 6.1, 11 and 13.2, lab #35; the Outrage \
+         level's two assumptions are lab #78's diagnostic levers, their ranges unset until a model round), and \
+         every run and design setting and the rest of the population.",
         varied.len(),
         names.join(", "),
         sample::EXCLUDED
@@ -1911,8 +1912,9 @@ fn summary_md(
         "## Varied assumptions\n\n{} varied: the world assumptions and two population settings, the troll \
          share and the bot share. Kept at their defaults: {} (the checking habits and the interruption cost, \
          off by the owner's decision, docs/model.md 6.1 and 13.2, and the session length, held by lab #35: \
-         all three change the model's time scale), and every run and design setting and the rest of the \
-         population.{}\n",
+         all three change the model's time scale; the Outrage level's two assumptions, lab #78's diagnostic \
+         levers, their ranges unset until a model round), and every run and design setting and the rest of \
+         the population.{}\n",
         varied.len(),
         sample::EXCLUDED
             .iter()

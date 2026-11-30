@@ -307,3 +307,39 @@ fn live_posts_stay_bounded() {
     let oldest = sim.posts().map(|p| p.day).min().unwrap_or(0);
     assert!(sim.day() - oldest <= lifetime as u32);
 }
+
+/// The mean over the run's days of a daily share, days without a value
+/// left out.
+fn mean_share(config: Config, id: MetricId) -> f64 {
+    let mut sim = Simulation::new(config).expect("valid configuration");
+    sim.run_to_end();
+    let values: Vec<f64> = sim
+        .history()
+        .iter()
+        .map(|d| f64::from(d.get(id)))
+        .filter(|v| v.is_finite())
+        .collect();
+    values.iter().sum::<f64>() / values.len().max(1) as f64
+}
+
+/// A lower taste for writing Outrage (lab #77) lowers the Outrage share of
+/// people's posts.
+#[test]
+fn a_lower_outrage_preference_lowers_the_outrage_share_of_posts() {
+    let base = mean_share(small(), MetricId::PostShareOutrage);
+    let mut config = small();
+    config.world.outrage_preference = -0.5;
+    let lower = mean_share(config, MetricId::PostShareOutrage);
+    assert!(lower < base, "{lower} against {base}");
+}
+
+/// A more toxic Outrage style (lab #77) raises the toxic share of
+/// impressions.
+#[test]
+fn a_higher_outrage_toxicity_raises_the_toxic_share() {
+    let base = mean_share(small(), MetricId::ToxicShare);
+    let mut config = small();
+    config.world.outrage_toxicity = 0.5;
+    let higher = mean_share(config, MetricId::ToxicShare);
+    assert!(higher > base, "{higher} against {base}");
+}

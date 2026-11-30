@@ -203,7 +203,10 @@ viewers' chronological feed (Milli et al.'s audit) and 1.67 times in a switch of
 both inside the field's 1.0 to 1.8. Between two whole worlds after half a year the ratio is 8.74, which no field study
 measured: about 1.44 from the ranking and about six-fold from what the two worlds' authors write and who stays. The
 absolute level of Outrage in the model's feeds is far above the field's, one of the model's limits (docs/validation.md,
-section 3.1).
+section 3.1). The headline claims hold at a field-anchored level: brought down to the field's level in a diagnostic
+without refits, every check of H1 to H7 and H9 keeps its verdict on 16 seeds, while fact 1's two field-design ratios
+then overshoot (2.15 and 2.18), so the model matches the field's ratio or its level, not both (docs/validation.md,
+section 4.7).
 
 Check the model out of sample with `validate`: ten literature findings, V1 to V10, that calibration never used,
 registered with bands fixed before the model was run on them (lab #31; the battery is
@@ -322,7 +325,10 @@ Which world assumptions vary, and how:
 - Held at their defaults in every mode: the checking habits (`recheck_rate`, `notification_pull`,
   `extra_session_share`) and `interruption_cost`, off by the owner's decision (sections 6.1 and 13.2), and the
   session length `base_session_items`, held by lab #35 for the same reason: all of them change the time scale at
-  which every per-impression rate was calibrated.
+  which every per-impression rate was calibrated. Also held are the Outrage level's two assumptions (lab #77),
+  `outrage_preference` ("Taste for outrage", default 0, added to everyone's intrinsic value of writing Outrage) and
+  `outrage_toxicity` ("Outrage toxicity", default 0.28, Outrage's base toxicity), whose ranges are unset until a model
+  round (section 11); they are the levers of the diagnostic above and appear in the app as sliders.
 - `--mode local`: each varied number with a nonzero default is multiplied by U(1 - jitter, 1 + jitter) (`--jitter`,
   default 0.25) and clamped to its catalogue range. Assumptions whose default is 0 (mechanisms off:
   `leave_threshold`, `polarisation_backfire`) and the categorical `bot_strategy` keep their defaults.

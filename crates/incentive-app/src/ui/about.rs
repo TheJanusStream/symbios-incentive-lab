@@ -20,7 +20,8 @@ pub const FACTS: [(&str, &str); 7] = [
          against their chronological one, it shows about one and a half times the outrage, \
          within what the audits found. Two whole platforms drift much further apart over half \
          a year, to more than eight times, a comparison no study has made; and the model's \
-         feeds carry far more outrage than real ones.",
+         feeds carry far more outrage than real ones, though its main claims still held when \
+         a test brought the outrage down to the real level.",
         "Milli et al. (2025), an audit of Twitter's ranking, PNAS Nexus",
     ),
     (

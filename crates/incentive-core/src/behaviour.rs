@@ -304,7 +304,7 @@ mod tests {
             world: &config.world,
         };
         let mut rng = rng::stream_rng(9, 0, 99, Stream::Population);
-        let mut viewer = draw_traits(&mut rng, Archetype::Partisan);
+        let mut viewer = draw_traits(&mut rng, Archetype::Partisan, 0.0);
         viewer.group = Group::A;
         viewer.interests = [1.0 / 6.0; 6];
         let outrage_in = signals(
@@ -335,7 +335,7 @@ mod tests {
     fn reflective_weights_are_world_assumptions() {
         let config = Config::default();
         let mut rng = rng::stream_rng(9, 0, 98, Stream::Population);
-        let mut viewer = draw_traits(&mut rng, Archetype::Partisan);
+        let mut viewer = draw_traits(&mut rng, Archetype::Partisan, 0.0);
         viewer.group = Group::A;
         viewer.interests = [1.0 / 6.0; 6];
         let r = |world: &WorldAssumptions, post: &Post| {
@@ -378,7 +378,7 @@ mod tests {
     fn the_like_terms_sum_to_the_logit() {
         let mut config = Config::default();
         let mut rng = rng::stream_rng(9, 0, 97, Stream::Population);
-        let mut viewer = draw_traits(&mut rng, Archetype::Partisan);
+        let mut viewer = draw_traits(&mut rng, Archetype::Partisan, 0.0);
         viewer.group = Group::A;
         viewer.interests = [1.0 / 6.0; 6];
         let mut checked = 0;
@@ -418,7 +418,7 @@ mod tests {
         let config = Config::default();
         assert_eq!(config.world.outgroup_like_cut, 0.8);
         let mut rng = rng::stream_rng(9, 0, 96, Stream::Population);
-        let mut viewer = draw_traits(&mut rng, Archetype::Partisan);
+        let mut viewer = draw_traits(&mut rng, Archetype::Partisan, 0.0);
         viewer.group = Group::A;
         viewer.interests = [1.0 / 6.0; 6];
         let post = post_of(Style::Outrage, Group::B);
