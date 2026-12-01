@@ -27,7 +27,7 @@ const CELL_METRICS: [(&str, MetricId); 5] = [
     ("harm", MetricId::HarmIndex),
     ("benefit", MetricId::BenefitIndex),
     ("toxic", MetricId::ToxicShare),
-    ("wrongful", MetricId::FalsePositives),
+    ("false_positives", MetricId::FalsePositives),
 ];
 
 /// The metrics whose effects are decomposed.
@@ -263,7 +263,10 @@ pub fn factorial(args: &FactorialArgs) -> Result<(), CliError> {
     let mut header = vec!["cell"];
     header.extend(CELL_METRICS.iter().map(|(k, _)| *k));
     out!("{}", table(&header, &rows));
-    outln!("wrongful: removals and demotions of posts that were not toxic, per day");
+    outln!(
+        "false_positives: removals and demotions of posts that were not toxic, per day, bots' posts \
+         included (the harm index's wrongful sanctions count people's posts only, lab #81)"
+    );
     if any_moving {
         outln!("{MOVING_NOTE}");
     }

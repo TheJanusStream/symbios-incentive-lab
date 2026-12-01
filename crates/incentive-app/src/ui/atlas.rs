@@ -100,14 +100,16 @@ fn how_to_read(ui: &mut Ui) {
          harm index, which it cannot). Each square holds the design that did the most good \
          there: its colour is the benefit index, from people's wellbeing to creators earning a \
          living. Squares that stay empty are places no design reached. The Pareto front lists \
-         the designs that no other design beats on all three at once. Goodhart shows what \
-         happens when a search chases one number the platform can see.",
+         the designs that no other design beat on all three at once when the search ran; since \
+         the harm index was corrected, seven of them are beaten by another design of the front, \
+         which is kept as found. Goodhart shows what happens when a search chases one number \
+         the platform can see.",
     );
     ui.label(
         "Two designs the searches found are level at the top in engagement, within 2% of each \
          other. Re-run at full size on seeds no search or pick had used, both reach an \
          engagement index of about 0.28, against 0.16 for the engagement ranking, and both have \
-         a higher harm index (0.41 and 0.46, against 0.34). The preset Most engaging design \
+         a higher harm index (0.41 and 0.46, against 0.33). The preset Most engaging design \
          found is the first of them. Within 5% of the top lie eleven designs that differ widely \
          in harm, and none is lower than the engagement ranking on every harm: all show less \
          misinformation, but each raises at least one other harm, most often polarisation. \
@@ -596,8 +598,10 @@ fn pareto_plot(ui: &mut Ui, lab: &mut Lab, data: &AtlasData) {
     let range = data.benefit_range();
     ui.label(
         RichText::new(format!(
-            "{} designs that no other design found beats on engagement, harm and benefit at \
-             once. Colour is the benefit index, on the map's scale ({:.2} to {:.2}).",
+            "{} designs that no other design found beat on engagement, harm and benefit at \
+             once when the search ran (seven are now beaten by another of them, since the harm \
+             index was corrected). Colour is the benefit index, on the map's scale ({:.2} to \
+             {:.2}).",
             front.len(),
             range[0],
             range[1]

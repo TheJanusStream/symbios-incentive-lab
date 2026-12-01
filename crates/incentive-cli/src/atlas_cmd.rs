@@ -126,6 +126,7 @@ mod tests {
             command: String::new(),
             base,
             confirm_seeds: Vec::new(),
+            remeasured: None,
         }
     }
 

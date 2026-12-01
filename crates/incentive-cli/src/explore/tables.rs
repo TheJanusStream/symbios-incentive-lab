@@ -18,9 +18,13 @@ fn settings_line(s: &ExploreSettings, seconds: f32) -> String {
         ),
         _ => String::new(),
     };
+    let remeasured = s
+        .remeasured
+        .as_ref()
+        .map_or_else(String::new, |note| format!("\n{note}"));
     format!(
         "{} designs simulated ({} runs: {} seeds each, N = {}, {} days), {} generations of {}, \
-         search seed {}, world: {}; {:.0} s{confirm}",
+         search seed {}, world: {}; {:.0} s{confirm}{remeasured}",
         s.evaluations,
         s.runs,
         s.seeds.len(),

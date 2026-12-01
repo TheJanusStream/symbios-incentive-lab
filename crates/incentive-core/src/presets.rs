@@ -129,10 +129,11 @@ pub(crate) fn max_engagement(d: &mut DesignLevers) {
 /// payouts does not act). In the default world on seeds 9 to 16 it keeps
 /// 0.84 of the most engaging design's engagement at 0.16 of its harm index
 /// ([`max_engagement`]), and has 1.50 times the engagement ranking's
-/// engagement at 0.21 of its harm index (round 6). Those are numbers after 365
-/// days: on seeds 1 to 16 the share of engagement is 0.76 after 180 days and
-/// 1.01 after 730, and its lead over the engagement ranking is people staying
-/// (1.01 times when nobody can leave; docs/validation.md, 4.5).
+/// engagement at 0.21 of its harm index (round 6; the harm index after C4,
+/// round 9). Those are numbers after 365 days: on seeds 1 to 16 the share of
+/// engagement is 0.76 after 180 days and 1.01 after 730, and its lead over
+/// the engagement ranking is people staying (1.01 times when nobody can
+/// leave; docs/validation.md, 4.5).
 ///
 /// The owner made it a named preset, `coexistence` (lab #66). Like the
 /// max-engagement preset it comes from an atlas, so `incentive explore`

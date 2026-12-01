@@ -55,6 +55,9 @@ pub(crate) fn classify_new_posts(world: &mut World, ctx: &DayCtx, first_new: u32
         }
         if post.toxicity < TOXIC_THRESHOLD {
             world.tally.false_positives += 1;
+            if !post.author_is_bot {
+                world.tally.people_false_positives += 1;
+            }
             wronged_authors.push(post.author);
         }
         match design.moderation_action {
@@ -673,10 +676,32 @@ mod tests {
         let id = add_post(&mut world, author, 0.45, 1.0);
         classify_new_posts(&mut world, &ctx, id);
         assert_eq!(world.tally.false_positives, 1);
+        assert_eq!(world.tally.people_false_positives, 1);
         let person = &world.people[author as usize];
         let expected = -config.world.wrongful_sanction_cost * (0.5 + person.traits.vulnerability);
         assert!((person.state.today.e_ref - expected).abs() < 1e-6);
         assert_eq!(person.state.evasion, config.world.evasion_rate);
+    }
+
+    /// A bot's harmless post that the classifier sanctions is a false
+    /// positive, but not one on a person's post (lab #81, C4).
+    #[test]
+    fn a_bots_wrongly_flagged_post_is_no_wrongful_sanction_of_a_person() {
+        let config = small_config();
+        let ctx = DayCtx {
+            config: &config,
+            day: 0,
+        };
+        let mut world = init::build_world(&config);
+        let author = first_user(&world);
+        let first = add_post(&mut world, author, 0.45, 1.0);
+        let bot = add_post(&mut world, author, 0.45, 1.0);
+        if let Some(p) = world.posts.get_mut(bot) {
+            p.author_is_bot = true;
+        }
+        classify_new_posts(&mut world, &ctx, first);
+        assert_eq!(world.tally.false_positives, 2);
+        assert_eq!(world.tally.people_false_positives, 1);
     }
 
     #[test]

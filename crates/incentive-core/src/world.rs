@@ -273,7 +273,13 @@ pub(crate) struct DayTally {
     pub auto_removals: u32,
     pub human_removals: u32,
     pub notes: u32,
+    /// Posts the classifier removed or demoted today although they were not
+    /// toxic, bots' posts included.
     pub false_positives: u32,
+    /// Of those, the posts whose author is a person, not a bot: the
+    /// wrongful sanctions whose cost reaches people (lab #81, C4).
+    /// Measurement only: nothing reads it back.
+    pub people_false_positives: u32,
     /// Toxic posts reviewers confirmed that the classifier had not flagged.
     pub confirmed_misses: u32,
     /// Summed evasion those missed posts were written with.

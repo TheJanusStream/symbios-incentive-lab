@@ -57,6 +57,17 @@ pub struct ExploreSettings {
     /// when there was no confirmation, as in files written before it existed.
     #[serde(default)]
     pub confirm_seeds: Vec<u64>,
+    /// Set when every stored design's metrics (and confirmed metrics) were
+    /// measured again after the search with the file's own run settings and
+    /// seeds, by `incentive explore remeasure`: a short note on why, such as
+    /// the harm index's correction of lab #81 (C4). The designs' levers, the
+    /// front's membership and order and the generations stay as the search
+    /// found them, so a front design may now be dominated; a map's elites
+    /// are placed in the cells of their new metrics, the higher benefit
+    /// index keeping a cell two of them fall in. `None` in a file as the
+    /// search wrote it, and then not written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remeasured: Option<String>,
 }
 
 /// The key metrics of an evaluated design: means over its seeds, each over
@@ -432,7 +443,18 @@ mod tests {
             "base": Config::default(),
         });
         let parsed: Result<ExploreSettings, _> = serde_json::from_value(settings);
-        assert!(parsed.is_ok_and(|s| s.confirm_seeds.is_empty()));
+        let parsed = parsed.expect("an old file's settings load");
+        assert!(parsed.confirm_seeds.is_empty() && parsed.remeasured.is_none());
+        // Nothing re-measured: no field written; a note survives the trip.
+        let text = serde_json::to_string(&parsed).unwrap_or_default();
+        assert!(!text.contains("remeasured"));
+        let noted = ExploreSettings {
+            remeasured: Some("lab #81".into()),
+            ..parsed
+        };
+        let text = serde_json::to_string(&noted).unwrap_or_default();
+        let back: Option<ExploreSettings> = serde_json::from_str(&text).ok();
+        assert_eq!(back, Some(noted));
     }
 
     #[test]

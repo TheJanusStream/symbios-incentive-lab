@@ -16,6 +16,12 @@
 //! 16), and those confirmed metrics are written beside the search's: a
 //! design selected on two seeds is partly a lucky draw.
 //!
+//! `remeasure` runs no search: it measures every design of atlas files
+//! again with each file's own run settings and seeds, through the same
+//! evaluation, keeps the designs, the front and the generations as found,
+//! and places a map's elites in the cells of their new metrics
+//! ([`remeasure`]; lab #81 and its amendment).
+//!
 //! A whole search is deterministic for a given `--seed`: the library draws
 //! every random choice from one seeded generator on the calling thread, each
 //! batch is evaluated in parallel but collected in input order, and runs are
@@ -23,9 +29,11 @@
 
 pub mod evaluate;
 pub mod genome;
+mod remeasure;
 mod tables;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use incentive_core::{
@@ -91,6 +99,9 @@ pub fn explore(mode: &ExploreMode) -> Result<(), CliError> {
         } => map(search, *grid, *initial),
         ExploreMode::Pareto { search } => pareto(search),
         ExploreMode::Goodhart { search, proxy } => goodhart(search, proxy),
+        ExploreMode::Remeasure { files, out, note } => {
+            remeasure::remeasure_files(files, out.as_deref(), note)
+        }
     }
 }
 
@@ -167,6 +178,7 @@ impl Search {
             command,
             base: base.clone(),
             confirm_seeds,
+            remeasured: None,
         };
         Ok(Self {
             evaluations: Evaluations::new(Layout::new(), base, seeds),
@@ -223,30 +235,15 @@ impl Search {
         if seeds.is_empty() {
             return Ok(());
         }
-        let designs: Vec<&mut AtlasDesign> = designs.collect();
-        let confirm = Evaluations::new(Layout::new(), self.settings.base.clone(), seeds.clone());
-        // Each distinct design once, in parallel; repeats are then lookups.
-        let mut unique: Vec<&DesignLevers> = Vec::new();
-        for d in &designs {
-            if !unique.contains(&&d.design) {
-                unique.push(&d.design);
-            }
-        }
-        unique.par_iter().for_each(|d| {
-            confirm.evaluate_design(d);
-        });
-        for d in designs {
-            let e = confirm.evaluate_design(&d.design).ok_or_else(|| {
-                CliError::Explore(format!(
-                    "a confirmation run failed: {}",
-                    confirm.failure().unwrap_or_default()
-                ))
-            })?;
+        let mut designs: Vec<&mut AtlasDesign> = designs.collect();
+        let levers: Vec<&DesignLevers> = designs.iter().map(|d| &d.design).collect();
+        let (evaluated, distinct) =
+            evaluate_designs(&self.settings.base, seeds, &levers, "a confirmation run")?;
+        for (d, e) in designs.iter_mut().zip(evaluated) {
             d.confirmed = Some(e.metrics);
         }
         eprintln!(
-            "confirmed {} designs on {} fresh seeds, {:.0} s",
-            confirm.count(),
+            "confirmed {distinct} designs on {} fresh seeds, {:.0} s",
             seeds.len(),
             self.started.elapsed().as_secs_f32()
         );
@@ -260,6 +257,42 @@ impl Search {
             .ok_or_else(|| CliError::Explore("an elite could not be evaluated".into()))?;
         Ok(atlas_design(&e))
     }
+}
+
+/// Evaluates designs given by their levers inside `base` (its run settings,
+/// population and world) on `seeds`, with the searches' own
+/// [`Evaluations`], so a design gets exactly the metrics a search would give
+/// it: each distinct design once, in parallel, repeats looked up. Returns
+/// the evaluations in input order and the number of distinct designs; `what`
+/// names a failed run in the error.
+fn evaluate_designs(
+    base: &Config,
+    seeds: &[u64],
+    designs: &[&DesignLevers],
+    what: &str,
+) -> Result<(Vec<Arc<Evaluation>>, usize), CliError> {
+    let evaluations = Evaluations::new(Layout::new(), base.clone(), seeds.to_vec());
+    let mut unique: Vec<&DesignLevers> = Vec::new();
+    for d in designs {
+        if !unique.contains(d) {
+            unique.push(d);
+        }
+    }
+    unique.par_iter().for_each(|d| {
+        evaluations.evaluate_design(d);
+    });
+    let evaluated = designs
+        .iter()
+        .map(|d| {
+            evaluations.evaluate_design(d).ok_or_else(|| {
+                CliError::Explore(format!(
+                    "{what} failed: {}",
+                    evaluations.failure().unwrap_or_default()
+                ))
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((evaluated, evaluations.count()))
 }
 
 fn atlas_design(e: &Evaluation) -> AtlasDesign {

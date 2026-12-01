@@ -128,8 +128,8 @@ pub const DISCOVERIES: [(&str, &str); 7] = [
         "Against toxicity, yes: at a threshold of 0.3 toxic impressions fall by more than nine \
          tenths, and authors' evasion barely dents that. But the classifier also removes about \
          thirteen times as many innocent posts, about sixty a day, and the harm index \
-         counts those: it falls by only about a third. This trade-off survived every plausible \
-         world tried.",
+         counts those on people's posts: it falls by only about a third. This trade-off \
+         survived every plausible world tried.",
     ),
     (
         "Can you trust the reports?",

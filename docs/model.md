@@ -397,8 +397,9 @@ this reflects that people who choose their own feeds tend to be the more reflect
   `flag = (0.7 * toxicity + 0.3 * outrage) * detectability + N(0, 0.1)`. If `flag > design.classifier_threshold`
   (default 0.7) the post is removed or demoted (`design.moderation_action`). The outrage term makes strict thresholds
   hit passionate speech that is not toxic: such removals and demotions are false positives (truth:
-  `toxicity < 0.5`), and each one hurts its author (7.2). Automated removal gives no strike but counts as a sanction
-  in learning (7.5).
+  `toxicity < 0.5`), and each one hurts its author (7.2). The harm index counts those of people's posts
+  (`people_false_positives`, 9.2, lab #81), since their cost reaches people only; `false_positives` stays every
+  post's, bots' posts included. Automated removal gives no strike but counts as a sanction in learning (7.5).
 - Retraining (observable): the platform knows which reported posts its reviewers confirmed toxic that the classifier
   had not flagged. It keeps a counter-evasion `c` in `[0, 1]`, starting at 0, that detectability subtracts from the
   author's evasion (4.2). After review, if there were `k > 0` such confirmed misses among `U` users,
@@ -779,12 +780,13 @@ per metric and the list of `moving` metrics, and the runner's tables mark moving
 - Engagement: human daily actives, human impressions, regretted share of time (items beyond `time_budget`).
 - Harm: toxic impression share (toxicity above 0.5; read one to one as a classifier's share of uncivil content in the
   field, lab #40, 13.1), outrage impression share, misinformation impression share, harassment events per 1,000 users
-  per day, false positives (removals and demotions of posts with toxicity below 0.5) and the same per 1,000 users
-  (`wrongful_per_1000`, lab #75, measurement only: 1,000 times the day's false positives over users, the harm index's
-  fifth component before its scale, 9.3), the share of reported engagement that came from bots, and the share of
-  reports and see-less marks that brigading bots filed (3.5). The day's count of impressions of posts with outrage
-  above 0.5, bots' posts included (`outrage_impression_count`, lab #73), is the Outrage share's numerator, kept so
-  that the share can be pooled over a window.
+  per day, false positives (removals and demotions of posts with toxicity below 0.5, bots' posts included), those on
+  people's posts (`people_false_positives`, lab #81: posts whose author is not a bot) and the latter per 1,000 users
+  (`wrongful_per_1000`, lab #75, measurement only: 1,000 times the day's false positives on people's posts over users,
+  the harm index's fifth component before its scale, 9.3), the share of reported engagement that came from bots, and
+  the share of reports and see-less marks that brigading bots filed (3.5). The day's count of impressions of posts with
+  outrage above 0.5, bots' posts included (`outrage_impression_count`, lab #73), is the Outrage share's numerator, kept
+  so that the share can be pooled over a window.
   The rates per user (harassment and wrongful sanctions per 1,000 users, 9.3, and meaningful interactions per user,
   below) divide by the users at the end of the day, after the day's churn and bans, so the people who left that day
   count in the numerator and not in the denominator; the difference is small.
@@ -945,13 +947,14 @@ Each index lies in `[0, 1]`; the formulas are deliberately simple so a player ca
   returned it to 1.5 with the default of one session a day (13.1).
 - `harm_index` = mean of `min(1, toxic share / 0.2)`, `min(1, harassment per 1,000 users / 20)`,
   `min(1, misinformation share / 0.3)`, `clamp01((society polarisation - day-0 value) / 0.2)` and
-  `min(1, wrongful sanctions per 1,000 users / 20)`, where wrongful sanctions are the day's false positives (6.7).
+  `min(1, wrongful sanctions per 1,000 users / 20)`, where wrongful sanctions are the day's false positives on people's
+  posts (6.7).
   Its scales (0.2, 20, 0.3, 0.2 and 20) are presentation choices, not measurements (lab #75, the owner's decision of
   2026-11-30): the index stays the app's 0-to-1 meter, and no new scales are set. A statement about the index (its
   value, its percentage cut, its ratio in a band check) is made as such; a claim that a design does less or more harm
-  than another needs all five components to agree, and otherwise names those that move the other way (13.3). The
-  fifth component counts sanctions of bot posts too (C4, section 16), which is fixed at the next chain, because the
-  fix moves every harm number.
+  than another needs all five components to agree, and otherwise names those that move the other way (13.3). Until
+  round 9 the fifth component counted sanctions of bot posts too (C4, lab #81, section 16); every harm number in this
+  document is at the corrected index except in records marked as earlier.
 - `discourse_quality` = mean of (1 - toxic share among top posts), truthful share among top posts,
   `min(1, positive cross-group likes per impression / 0.1)` and `1 - clamp01((society polarisation - day-0 value) /
   0.2)`.
@@ -1211,13 +1214,15 @@ none; when set, `kind` `no_reshares`, `days` 90, `share` 0.2 and `placebo` false
 
 ## 13. Calibration record
 
-This section records the values the code uses where they differ from the text above, the choices the text leaves
-open, the measured behaviour of the presets (section 14) at `N = 2,000` with 8 seeds (mean and spread), the facts, the
+This section records the values the code uses where they differ from the text above, the choices the text leaves open,
+the measured behaviour of the presets (section 14) at `N = 2,000` with 8 seeds (mean and spread), the facts, the
 scenarios and the run time. Sections 13.3 to 13.5 are regenerated by `incentive report --seeds 1..8` (default size:
-`N = 2,000`, 365 days, 8 paired seeds; round 6's output is the lab's gitignored `exports/report-r10/report.md`);
-every number quoted from them names its
-comparison there. How well the model reproduces field findings never used in tuning, and how stable and sensitive its
-results are under noise on the world assumptions, is assessed in [validation.md](validation.md) (lab #31).
+`N = 2,000`, 365 days, 8 paired seeds; round 6's output is the lab's gitignored `exports/report-r10/report.md`); every
+number quoted from them names its comparison there. Their harm rows (the harm index, the harm index without polarisation
+and wrongful sanctions per 1,000 users) come from round 9's regeneration after C4 (the lab's gitignored
+`exports/report-r13/report.md`, lab #82), whose wrongful sanctions count people's posts only (9.3); every other row is
+round 6's, unchanged. How well the model reproduces field findings never used in tuning, and how stable and sensitive
+its results are under noise on the world assumptions, is assessed in [validation.md](validation.md) (lab #31).
 
 Targets for calibration:
 
@@ -1318,7 +1323,8 @@ and reads every battery again. The rules were fixed on the lab issues before the
 
 The structure of every formula is as written; these constants changed. The v0.1 rows were measured with the
 command-line runner on seeded runs at `N = 2,000`; the v0.2 rows (marked) with `incentive run`, `compare` and `facts`
-on 8 seeds at full size.
+on 8 seeds at full size. The harm numbers in 13.1 and 13.2, records of the refits up to round 6, were measured before
+C4 (bot posts counted among wrongful sanctions) and were not re-measured.
 
 | Where | Constant | Text | Code | Why |
 | --- | --- | --- | --- | --- |
@@ -1732,10 +1738,11 @@ another value, at v0.3's `time_cost` of 0.115.
 - A banned person may return after a wait drawn uniformly from 7 to 30 days. Review capacity below one review is a
   chance of one review.
 - Metrics: outrage impressions are impressions of posts with outrage above 0.5; false positives count removals and
-  demotions of posts with toxicity below 0.5; Creator metrics cover Creators who ever used the platform; the largest
-  cascade counts human shares of the posts whose life ends that day. Survey satisfaction exists on days 6, 13, 20 and
-  so on, 30-day retention from day 30, and payout shares on days with payouts; on other days they are NaN
-  (`DailyMetrics::get_opt` returns `None`), and summaries average only the days that have a value.
+  demotions of posts with toxicity below 0.5, and the harm index those of people's posts (lab #81); Creator metrics
+  cover Creators who ever used the platform; the largest cascade counts human shares of the posts whose life ends that
+  day. Survey satisfaction exists on days 6, 13, 20 and so on, 30-day retention from day 30, and payout shares on days
+  with payouts; on other days they are NaN (`DailyMetrics::get_opt` returns `None`), and summaries average only the days
+  that have a value.
 
 The constants inside the v0.2 mechanisms are judgements, chosen to be the simplest that give each mechanism a
 visible but bounded effect:
@@ -2547,7 +2554,9 @@ factor, the uptake scale by R2, the price by R1, `living_income`), V1's and V3's
 lab #44's check of `polarisation_rate`, and the integrity preset's toxic share on 16 seeds, recorded whatever it
 showed.
 V1 to V10 were not looked at while tuning. Every number in this block is a full-size run (`N = 2,000`, 365 days, seeds
-1 to 8 unless named); the outputs are in the lab's gitignored `exports/recs7/`.
+1 to 8 unless named); the outputs are in the lab's gitignored `exports/recs7/`. Its harm numbers (the harm indices and
+the harm cut in the targets' table) were measured before C4 (bot posts counted among wrongful sanctions) and were not
+re-measured; 13.3 gives the presets' harm at the corrected index (Quality and bridging's cut is 87% there).
 
 - The start, round 5's constants on the fixed order. The integrity preset's toxic share is 0.0412 (0.0128), Outrage
   posts 0.0408 and Attacks 0.0004, bots 0.0037 and people 0.0375 (under the old order bots gave 0.0053); the default
@@ -2656,16 +2665,21 @@ engagement-paid creators, Integrity the engagement ranking with integrity, Max t
 the two designs level at the top in engagement (13.7), which the text below calls the most engaging design found, and
 Coexist the coexistence design found. Observable metrics are marked (O), the rest are truth; `~` marks a metric still
 moving in its window (section 9). Net revenue is ad and tier revenue minus creator payouts (8.3). Comparisons are
-paired by seed; "row n" below is comparison n of the report, with its 95% interval. The row of wrongful sanctions per
-1,000 users, the harm index's fifth component before its scale (9.2, 9.3), comes from round 7's regeneration of the
-report (lab #75; the lab's gitignored `exports/report-r11/report.md`), which printed every other row of these tables
-exactly as round 6's report did.
+paired by seed; "row n" below is comparison n of the report, with its 95% interval. The harm rows (the harm index,
+the harm index without polarisation and wrongful sanctions per 1,000 users, the harm index's fifth component before its
+scale, 9.2, 9.3) and every comparison's harm cells come from round 9's regeneration of the report after C4 (lab #82;
+the lab's gitignored `exports/report-r13/report.md`), whose wrongful sanctions count people's posts only (lab #81);
+against round 8's report it changed those rows and nothing else, so every other row is round 6's, unchanged. The row
+of wrongful sanctions was added by round 7's regeneration (lab #75; `exports/report-r11/report.md`). Harm values quoted
+from earlier rounds (lab #50's and before, and round 6's where marked "before C4") predate C4 (bot posts counted among
+wrongful sanctions) and were not re-measured.
 
 Since round 7 (lab #75, the owner's rule) a design is said to do less or more harm than another only when all five
 components of the harm index agree; otherwise the text names the components that move the other way. Statements
 about the index itself (its value, its percentage cut, its ratio in a band check) stay, worded as the harm index. The
-components of each preset against the engagement ranking, paired on seeds 1 to 8 with 95% intervals (the lab's
-gitignored `exports/analysis-r11/presets-components.txt`):
+components of each preset against the engagement ranking, paired on seeds 1 to 8 with 95% intervals, at the corrected
+index of round 9 (the lab's gitignored `exports/analysis-r13/harm-r13.txt`, second block; every verdict as in round 7's
+`exports/analysis-r11/presets-components.txt`):
 
 | Preset | Lower than ER | Higher than ER | Level |
 | --- | --- | --- | --- |
@@ -2683,8 +2697,8 @@ Over 365 days:
 | Metric | ER | Chrono | Integrity | Q&B |
 | --- | --- | --- | --- | --- |
 | Engagement index (O) | 0.163±0.006~ | 0.097±0.003~ | 0.157±0.004 | 0.126±0.003 |
-| Harm index | 0.345±0.068~ | 0.072±0.015 | 0.314±0.042~ | 0.053±0.009~ |
-| Harm index without polarisation | 0.286±0.058 | 0.086±0.017 | 0.346±0.040 | 0.066±0.011~ |
+| Harm index | 0.333±0.068~ | 0.060±0.015 | 0.258±0.041~ | 0.044±0.009~ |
+| Harm index without polarisation | 0.271±0.058 | 0.071±0.017 | 0.276±0.039~ | 0.055±0.011~ |
 | Discourse quality | 0.605±0.051~ | 0.815±0.006 | 0.780±0.026 | 0.878±0.008 |
 | Benefit index | 0.385±0.017 | 0.425±0.002 | 0.427±0.008 | 0.435±0.002 |
 | Benefit index without creators | 0.481±0.021 | 0.531±0.003 | 0.533±0.010 | 0.544±0.002 |
@@ -2696,7 +2710,7 @@ Over 365 days:
 | Outrage impressions | 0.679±0.066 | 0.080±0.021 | 0.383±0.054 | 0.016±0.002 |
 | Misinformation impr. | 0.024±0.002~ | 0.011±0.001 | 0.020±0.002 | 0.003±0.001 |
 | Harassment per 1,000 | 3.89±1.13~ | 3.17±1.03~ | 9.05±1.56 | 3.38±0.96~ |
-| Wrongful sanctions per 1,000 | 4.71±0.38~ | 2.12±0.09~ | 13.07±0.84~ | 1.67±0.12~ |
+| Wrongful sanctions per 1,000 | 3.49±0.34~ | 0.881±0.115 | 7.50±0.82~ | 0.753±0.090~ |
 | Outrage posts | 0.451±0.044 | 0.182±0.017 | 0.321±0.029 | 0.172±0.011 |
 | Wellbeing, ever-users | 0.544±0.014 | 0.606±0.004 | 0.605±0.010 | 0.643±0.003 |
 | Survey (O) | 0.545±0.008 | 0.512±0.005 | 0.549±0.007 | 0.536±0.005 |
@@ -2711,8 +2725,8 @@ The other presets, with ER again for reference:
 | Metric | ER | Calm | Sub | Paid | Max | Coexist |
 | --- | --- | --- | --- | --- | --- | --- |
 | Engagement index (O) | 0.163±0.006~ | 0.108±0.003 | 0.125±0.003 | 0.154±0.007~ | 0.283±0.008 | 0.236±0.006 |
-| Harm index | 0.345±0.068~ | 0.261±0.014 | 0.046±0.008~ | 0.459±0.061~ | 0.445±0.062 | 0.071±0.014 |
-| Harm index without polarisation | 0.286±0.058 | 0.312±0.012 | 0.057±0.011~ | 0.366±0.046~ | 0.326±0.052 | 0.072±0.009 |
+| Harm index | 0.333±0.068~ | 0.163±0.023 | 0.037±0.009~ | 0.443±0.060~ | 0.445±0.062 | 0.069±0.014 |
+| Harm index without polarisation | 0.271±0.058 | 0.189±0.023 | 0.046±0.011~ | 0.347±0.046 | 0.326±0.052 | 0.069±0.010 |
 | Discourse quality | 0.605±0.051~ | 0.827±0.011 | 0.880±0.008 | 0.511±0.044~ | 0.510±0.048 | 0.872±0.014 |
 | Benefit index | 0.385±0.017 | 0.455±0.003 | 0.469±0.003 | 0.394±0.015 | 0.402±0.016 | 0.437±0.005 |
 | Benefit index without creators | 0.481±0.021 | 0.569±0.004 | 0.549±0.002 | 0.436±0.023 | 0.415±0.017 | 0.547±0.006 |
@@ -2724,7 +2738,7 @@ The other presets, with ER again for reference:
 | Outrage impressions | 0.679±0.066 | 0.194±0.028 | 0.012±0.001 | 0.841±0.053 | 0.753±0.046 | 0.246±0.029 |
 | Misinformation impr. | 0.024±0.002~ | 0.026±0.002~ | 0.003±0.001 | 0.023±0.001~ | 0.014±0.001 | 0.011±0.001~ |
 | Harassment per 1,000 | 3.89±1.13~ | 1.13±0.49 | 2.81±0.95~ | 3.98±0.98 | 8.63±1.84 | 1.96±0.34 |
-| Wrongful sanctions per 1,000 | 4.71±0.38~ | 26.86±1.77 | 1.55±0.18 | 6.88±0.62~ | 0.136±0.036 | 1.16±0.14 |
+| Wrongful sanctions per 1,000 | 3.49±0.34~ | 10.05±1.55 | 0.662±0.178 | 5.34±0.57~ | 0.120±0.024 | 0.912±0.113 |
 | Outrage posts | 0.451±0.044 | 0.196±0.022 | 0.159±0.010 | 0.574±0.040 | 0.499±0.026 | 0.294±0.024 |
 | Wellbeing, ever-users | 0.544±0.014 | 0.612±0.004 | 0.654±0.003 | 0.522±0.012 | 0.512±0.021 | 0.662±0.009 |
 | Survey (O) | 0.545±0.008 | 0.522±0.006 | 0.539±0.005 | 0.550±0.011 | 0.606±0.020 | 0.523±0.010 |
@@ -2739,8 +2753,8 @@ Over 90 days, the horizon of a field experiment:
 | Metric | ER | Chrono | Integrity | Q&B |
 | --- | --- | --- | --- | --- |
 | Engagement index (O) | 0.167±0.006 | 0.121±0.002 | 0.142±0.004 | 0.121±0.002 |
-| Harm index | 0.142±0.025~ | 0.071±0.010 | 0.208±0.021 | 0.067±0.009 |
-| Harm index without polarisation | 0.158±0.027~ | 0.089±0.012 | 0.256±0.024 | 0.084±0.012 |
+| Harm index | 0.132±0.025~ | 0.061±0.010 | 0.153±0.021 | 0.057±0.010 |
+| Harm index without polarisation | 0.145±0.027~ | 0.076±0.013 | 0.188±0.024 | 0.072±0.013 |
 | Discourse quality | 0.786±0.019 | 0.820±0.002 | 0.844±0.006 | 0.875±0.002 |
 | Benefit index | 0.434±0.010 | 0.427±0.001 | 0.448±0.003 | 0.429±0.001 |
 | Benefit index without creators | 0.543±0.012 | 0.534±0.002 | 0.560±0.004 | 0.537±0.001 |
@@ -2752,7 +2766,7 @@ Over 90 days, the horizon of a field experiment:
 | Outrage impressions | 0.536±0.078~ | 0.077±0.013 | 0.274±0.030 | 0.021±0.003 |
 | Misinformation impr. | 0.019±0.001 | 0.010±0.003 | 0.016±0.002 | 0.004±0.001 |
 | Harassment per 1,000 | 4.19±1.03 | 4.04±0.84 | 8.17±1.49 | 4.70±0.99~ |
-| Wrongful sanctions per 1,000 | 2.65±0.21 | 1.86±0.25 | 9.61±0.72 | 1.65±0.28 |
+| Wrongful sanctions per 1,000 | 1.66±0.22 | 0.849±0.211 | 4.15±0.54 | 0.690±0.203 |
 | Outrage posts | 0.371±0.041~ | 0.193±0.016 | 0.286±0.026 | 0.178±0.013 |
 | Wellbeing, ever-users | 0.588±0.012 | 0.610±0.003 | 0.626±0.004 | 0.640±0.003 |
 | Survey (O) | 0.549±0.014 | 0.514±0.012 | 0.542±0.015 | 0.526±0.014 |
@@ -2767,8 +2781,8 @@ The other presets, with ER again for reference:
 | Metric | ER | Calm | Sub | Paid | Max | Coexist |
 | --- | --- | --- | --- | --- | --- | --- |
 | Engagement index (O) | 0.167±0.006 | 0.115±0.002 | 0.121±0.002 | 0.179±0.007 | 0.247±0.012 | 0.186±0.005 |
-| Harm index | 0.142±0.025~ | 0.239±0.007 | 0.062±0.008 | 0.171±0.033~ | 0.205±0.037~ | 0.049±0.009 |
-| Harm index without polarisation | 0.158±0.027~ | 0.298±0.008 | 0.078±0.010 | 0.182±0.035~ | 0.212±0.038~ | 0.061±0.011 |
+| Harm index | 0.132±0.025~ | 0.124±0.011 | 0.053±0.009 | 0.161±0.033~ | 0.205±0.037~ | 0.047±0.009 |
+| Harm index without polarisation | 0.145±0.027~ | 0.154±0.013 | 0.066±0.012 | 0.169±0.035~ | 0.212±0.038~ | 0.058±0.011 |
 | Discourse quality | 0.786±0.019 | 0.851±0.003 | 0.877±0.003 | 0.748±0.020 | 0.729±0.024 | 0.880±0.007 |
 | Benefit index | 0.434±0.010 | 0.460±0.004 | 0.464±0.007 | 0.477±0.006 | 0.492±0.011 | 0.440±0.003 |
 | Benefit index without creators | 0.543±0.012 | 0.575±0.005 | 0.538±0.001 | 0.526±0.013 | 0.488±0.010 | 0.550±0.004 |
@@ -2780,7 +2794,7 @@ The other presets, with ER again for reference:
 | Outrage impressions | 0.536±0.078~ | 0.163±0.018 | 0.017±0.001 | 0.689±0.069 | 0.697±0.072 | 0.205±0.036~ |
 | Misinformation impr. | 0.019±0.001 | 0.020±0.001 | 0.004±0.001 | 0.019±0.002 | 0.013±0.003 | 0.009±0.001 |
 | Harassment per 1,000 | 4.19±1.03 | 1.68±0.44 | 4.27±0.84~ | 4.60±1.31 | 8.89±2.19 | 2.19±0.36 |
-| Wrongful sanctions per 1,000 | 2.65±0.21 | 23.09±1.02 | 1.65±0.29 | 3.14±0.37 | 0.074±0.043 | 1.01±0.26 |
+| Wrongful sanctions per 1,000 | 1.66±0.22 | 7.96±0.84 | 0.694±0.213 | 2.13±0.37 | 0.074±0.043 | 0.751±0.232 |
 | Outrage posts | 0.371±0.041~ | 0.201±0.019 | 0.168±0.012 | 0.458±0.042 | 0.459±0.037 | 0.273±0.028 |
 | Wellbeing, ever-users | 0.588±0.012 | 0.622±0.003 | 0.646±0.003 | 0.562±0.014 | 0.572±0.020 | 0.657±0.006 |
 | Survey (O) | 0.549±0.014 | 0.518±0.013 | 0.528±0.015 | 0.551±0.014 | 0.558±0.018 | 0.493±0.018 |
@@ -2799,10 +2813,10 @@ posts rises by 0.144 (0.127 to 0.161, fact 2) to 0.451 ± 0.044 in the summary w
 0.420). The toxic impression share is 0.128 ± 0.037 (target 0.03 to 0.20; lab #50: 0.107). Society-wide polarisation
 starts at 0.42. All three targets hold on the mean.
 
-**The trade-off runs both ways.** Quality and bridging cuts the harm index by 85% (0.345 to 0.053, row 20, ratio of
-0.154; lab #50: 83%), lowering four of its five components and leaving harassment level, for 23% of the engagement
+**The trade-off runs both ways.** Quality and bridging cuts the harm index by 87% (0.333 to 0.044, row 20, ratio of
+0.132; lab #50: 83%), lowering four of its five components and leaving harassment level, for 23% of the engagement
 index (0.163 to 0.126; lab #50: 26%). The engagement trap's known
-solution cuts the harm index by 51% (row 1: -0.176, -0.217 to -0.135; lab #50: 49%) and raises the engagement index by
+solution cuts the harm index by 52% (row 1: -0.173, -0.213 to -0.133; lab #50: 49%) and raises the engagement index by
 15% (+0.025, +0.019 to +0.031; lab #50: 10%). The engagement ranking's lead over Quality and bridging grows over the
 year in the default world (1.13 times in the first 30 days, row 12; 1.29 times in the last 95, row 13; lab #50: 1.14
 and 1.35), because habit builds, although the engagement ranking ends with 0.155 fewer of society as users (row 13:
@@ -2825,8 +2839,9 @@ bridging. With weak habit formation and a strong reputation effect (`habit_gain`
   engagement ranking is 0.765 (row 31's baseline; lab #50 0.732). Without the time cost the engagement ranking gains
   three times as much as before (18%, row 33; lab #50 6%).
 - The contagion (0.29 to 0.30) and the order together leave more Outrage in feeds: Outrage impressions are 0.679 under
-  the engagement ranking (0.654), toxic impressions 0.128 (0.107), the harm index 0.345 (0.315); under the integrity
-  preset 0.383, 0.042 and 0.314 (0.422, 0.034 and 0.319). Quality and bridging's harm index stays 0.053.
+  the engagement ranking (0.654), toxic impressions 0.128 (0.107), the harm index 0.345 before C4 (0.315; 0.333 at
+  the corrected index); under the integrity preset 0.383, 0.042 and 0.314 before C4 (0.422, 0.034 and 0.319; 0.258 at
+  the corrected index). Quality and bridging's harm index stayed 0.053 (0.044 at the corrected index).
 - The tier. The uptake scale is 0.1475 (0.1235) at the same price: Quality and bridging earns 18.54 a day (17.90),
   the integrity preset 17.43 (16.70), the engagement ranking 11.83 (13.15, with fewer users) and the subscription
   10.64 (9.47); more Creators earn a living under the engagement-paid creators (0.229, lab #50 0.209) and the
@@ -2837,16 +2852,16 @@ bridging. With weak habit formation and a strong reputation effect (`habit_gain`
 The moved findings, with their causes where these runs show them:
 
 - The most engaging design found (Max, now front design 64 of round 6's atlas) has a higher harm index than the
-  engagement ranking on every seed set measured: 0.445 against 0.345 on seeds 1 to 8 (means), +0.096 (+0.066 to
-  +0.126) on seeds 9 to 16 and +0.118 (+0.095 to +0.142) on seeds 33 to 48, which chose nothing (13.7), with a higher
+  engagement ranking on every seed set measured: 0.445 against 0.333 on seeds 1 to 8 (means), +0.109 (+0.079 to
+  +0.139) on seeds 9 to 16 and +0.131 (+0.108 to +0.154) on seeds 33 to 48, which chose nothing (13.7), with a higher
   toxic share (0.171 against 0.128), lower wellbeing of ever-users (0.512 against 0.544) and 1.74 times its engagement
   (0.283). By component it is mixed: more toxicity, harassment and polarisation, less misinformation and almost no
-  wrongful sanctions (0.136 against 4.71 per 1,000 users), so "Max does more harm than the engagement ranking" names
+  wrongful sanctions (0.120 against 3.49 per 1,000 users), so "Max does more harm than the engagement ranking" names
   those two exceptions. Unlike round 5, both designs of the set level at the top have a higher harm index than the
-  engagement ranking: the outgoing preset too (+0.067, +0.045 to +0.089, on seeds 33 to 48), which is also mixed. In
+  engagement ranking: the outgoing preset too (+0.080, +0.058 to +0.102, on seeds 33 to 48), which is also mixed. In
   the 5% set none of the eleven designs is lower than the engagement ranking on every component (13.7).
-- The coexistence design found (Coexist) has 0.83 of the most engaging design's engagement at 0.16 of its harm index
-  on seeds 1 to 8 (0.236 and 0.071, means), and 1.45 times the engagement ranking's engagement at 0.21 of its harm
+- The coexistence design found (Coexist) has 0.83 of the most engaging design's engagement at 0.15 of its harm index
+  on seeds 1 to 8 (0.236 and 0.069, means), and 1.45 times the engagement ranking's engagement at 0.21 of its harm
   index (H9, below); it is lower than the engagement ranking on all five components. It keeps the most of society as
   users of any preset (0.747) and earns the most (21.69 a day).
 - The engagement ranking's lead over Quality and bridging grows less over the year (1.29 times in the last 95 days,
@@ -2854,9 +2869,9 @@ The moved findings, with their causes where these runs show them:
   leave the engagement ranking faster.
 - Without a time cost the engagement ranking gains three times as much (18.2%, lab #50 6.2%), since the default time
   cost is more than twice as high, and the harm index now falls measurably without it.
-- The see-less penalty lowers the harm index (row 6: -0.052, -0.095 to -0.010; lab #50: +0.045, +0.007 to +0.084).
+- The see-less penalty lowers the harm index (row 6: -0.056, -0.097 to -0.015; lab #50: +0.045, +0.007 to +0.084).
   H8's backfire is gone, and H8 is no longer a headline claim (lab #67; the see-less finding, below).
-- The v0.1 trap solution (`w_reply` 0, `w_see_less` 5) now lowers the harm index measurably (row 5: -0.073; lab #50
+- The v0.1 trap solution (`w_reply` 0, `w_see_less` 5) now lowers the harm index measurably (row 5: -0.075; lab #50
   +0.027, not measurable).
 - Bridging gamed by bots no longer lowers misinformation under the adaptive farms (row 18: +0.0018, -0.0028 to
   +0.0064; lab #50 -0.0068, measurable).
@@ -2864,16 +2879,18 @@ The moved findings, with their causes where these runs show them:
   -0.022, -0.055 to +0.011; lab #50 -0.026, measurable).
 - A higher account cost no longer lowers the user share measurably (row 24: -0.011, -0.032 to +0.009), and still
   lowers the harm index measurably.
-- Calm by design's harm index without polarisation can no longer be told from the engagement ranking's (row 23:
-  +0.026, -0.019 to +0.070; lab #50 +0.064, measurable), and its misinformation share now lies measurably above it
-  (+0.0019, +0.0007 to +0.0032; lab #50 level).
+- Calm by design's harm index without polarisation lies measurably below the engagement ranking's (row 23: -0.082,
+  -0.125 to -0.039; lab #50 +0.064, measurably above; round 6 before C4 +0.026, -0.019 to +0.070, level), since C4
+  removed the bot posts from its many wrongful sanctions; its misinformation share now lies measurably above it
+  (+0.0019, +0.0007 to +0.0032; lab #50 level). Over 90 days its harm index lies below the engagement ranking's (0.124
+  against 0.132), where before C4 it lay above (0.239 against 0.142).
 - Notifications at full strength under Quality and bridging no longer change the harm index or the share of time
   not worth it measurably (row 32), and their engagement gain under the engagement ranking is a little larger (28%,
   lab #50 26%).
 - Doubling the tier's price no longer raises ad revenue measurably (row 38: +0.105, -0.022 to +0.233; lab #50 +0.120,
   measurable), and total revenue still does not move measurably (+1.9%, -1.5% to +5.2%).
 - The stricter classifier at 0.55 alone costs less engagement (3.1%, lab #50 5%), now just measurably, and its cut in
-  the harm index is still not measurable.
+  the harm index is measurable since C4 (row 3: -0.070, -0.103 to -0.037; before C4 -0.016, level, as at lab #50).
 - The chronological feed's misinformation against the integrity preset over the first 90 days is 0.70 of it (row
   29; lab #50 0.53), and on the switch design 1.09 times (fact 3; lab #50 1.81): the order fix took most of the
   chronological feed's extra misinformation away (section 16).
@@ -2886,17 +2903,17 @@ day:
   lab #50 14%), and keep more people on the platform: 0.037 and 0.020 more of society as users (lab #50 0.036 and
   0.016). On the good feed they still make people a little happier: under Quality and bridging users' wellbeing rises
   by 0.007 (+0.006 to +0.009), ever-users' by 0.007 (+0.006 to +0.008) and the benefit index by 0.003 (+0.002 to
-  +0.005); time not worth it moves by -0.006 (-0.014 to +0.002) and the harm index by +0.001 (-0.008 to +0.011), neither
+  +0.005); time not worth it moves by -0.006 (-0.014 to +0.002) and the harm index by +0.002 (-0.008 to +0.011), neither
   measurably (moved: at lab #50 both moved measurably). Under the engagement ranking they lower wellbeing (users
   -0.017, -0.025 to -0.010; ever-users -0.015, -0.019 to -0.011; lab #50 -0.009 and -0.009) and raise the harm index by
-  0.036 (+0.021 to +0.050; lab #50 0.030), while the benefit index moves by -0.003 (-0.008 to +0.001) and time not
+  0.037 (+0.023 to +0.051; lab #50 0.030), while the benefit index moves by -0.003 (-0.008 to +0.001) and time not
   worth it by +0.002 (-0.013 to +0.015). With one session a day a notification only makes opening the app more likely
   and builds habit; a session costs its time but no interruption (section 16), so on a feed worth more than its time
   an extra session still pays.
 - Without a time cost (`time_cost` 0) the engagement ranking has 18.2% more engagement (row 33: 0.163 to 0.193; lab #50
   6.2%, at a default time cost of 0.03), 0.110 more of society as users (0.477 to 0.588; lab #50 0.046), users'
   wellbeing 0.051 higher (+0.044 to +0.058; lab #50 0.022), a share of time not worth it 0.062 lower (0.765 to 0.703,
-  -0.077 to -0.047; lab #50 0.029) and a harm index 0.019 lower (-0.035 to -0.003; moved: at lab #50 not measurable).
+  -0.077 to -0.047; lab #50 0.029) and a harm index 0.017 lower (-0.032 to -0.001; moved: at lab #50 not measurable).
   Under Quality and bridging the time cost matters less: without it there is 10.6% more engagement (row 34; lab #50
   4.3%), 0.066 more users (0.027) and wellbeing 0.025 higher (0.010), and time not worth it falls from 0.167 to 0.052
   (lab #50 0.077 to 0.054), since few of its items are worth less than nothing at a lower value of time. The benefit
@@ -2913,12 +2930,12 @@ The comparisons added in hub #23:
   the default world. Under the engagement ranking (row 36) a daily active opens the app 15.86 times a day, 11% of the
   sessions started by notifications, and the engagement index rises 4.7-fold (0.163 to 0.775), time spent 4.5-fold.
   Reading more of a pool of at most 80 candidates, the ranking selects less: Outrage impressions fall from 0.679 to
-  0.340, the toxic share from 0.128 to 0.076, the harm index from 0.345 to 0.258, and the bot farms' share of the
+  0.340, the toxic share from 0.128 to 0.076, the harm index from 0.333 to 0.250, and the bot farms' share of the
   engagement from 0.216 to 0.091, since their boosts are fixed. The benefit index rises by 0.064 (+0.056 to +0.071)
   and 0.205 more of society are users, while users' wellbeing moves by -0.022 (-0.055 to +0.011; moved: at lab #50
   -0.026, measurable), and the held-out regretted share rises from 0.0084 to 0.496. Under Quality and bridging
   (row 37) the setting gives 9.5 sessions a day, 18% of them from notifications, 3.9 times the engagement, a harm index
-  of 0.030 (0.053), 0.163 more users and users' wellbeing 0.087 higher (+0.084 to +0.089), with a regretted share of
+  of 0.023 (0.044), 0.163 more users and users' wellbeing 0.087 higher (+0.084 to +0.089), with a regretted share of
   0.275: on a feed mostly worth its time, more reading helps. 13.2 lists why the setting is not the default.
 - The subscription price doubled (`subscription_price` 4.06 against 2.03) under the engagement ranking (row 38). Uptake
   halves (0.0500 to 0.0262 subscribers per daily active, unit elasticity, section 11), the tier's revenue stays where it
@@ -2932,11 +2949,13 @@ The comparisons added in hub #23:
 - A stricter classifier works, which reverses v0.1. At a threshold of 0.3 the toxic share falls by 94% (row 9: 0.128
   to 0.008; v0.1: by 16%). Evasion barely dents the cut and retraining does not carry it: 99% at `evasion_rate` 0.05
   (row 10) and 95% with `classifier_retraining` 0 (row 11). The cost lies in wrongful sanctions, which the harm index
-  counts: they rise from 4.5 to 59.4 a day (+54.9, +54.0 to +55.8; lab #50 4.6 to 60.8), thirteen times as many,
-  enough to fill their component, so the harm index falls by 34% (0.345 to 0.229; lab #50 27%). A threshold of 0.55
-  alone cuts the toxic share to 0.47 of the baseline (row 3; lab #50 0.45) for six times the wrongful sanctions (26.7 a
-  day); its cut in the harm index is not measurable (-0.016, -0.048 to +0.016) and it costs 3.1% of the engagement
-  index (-0.0050, -0.0099 to -0.0002; lab #50 5%).
+  counts on people's posts: the false positives on every post, bots' posts included, rise from 4.5 to 59.4 a day
+  (+54.9, +54.0 to +55.8; lab #50 4.6 to 60.8), thirteen times as many, enough before C4 to fill their component, so
+  the harm index falls by 37% (0.333 to 0.209; before C4 34%; lab #50 27%). A threshold of 0.55 alone cuts the toxic
+  share to 0.47 of the baseline (row 3; lab #50 0.45) for six times the false positives (26.7 a day); its cut in the
+  harm index is measurable since C4 (-0.070, -0.103 to -0.037, a ratio of 0.790; before C4 -0.016, -0.048 to +0.016,
+  level): without the bot posts the stricter threshold's extra wrongful sanctions no longer cancel its cut in
+  toxicity. It costs 3.1% of the engagement index (-0.0050, -0.0099 to -0.0002; lab #50 5%).
 - Down-ranking in place of removal (v0.1: strict enforcement with heavy down-ranking caught fewer trolls) was not
   re-measured as such. Its cousin shows in the integrity preset: a demoted Attack still reaches its target (6.9), so
   harassment is 9.05 per 1,000 users under Integrity against 3.89 under the Engagement ranking.
@@ -2946,16 +2965,16 @@ The comparisons added in hub #23:
   fell, -0.0068), while bots supply 45% to 50% of the engagement. In v0.1 misinformation rose from 0.11 to 0.20 under
   the shared pool. Lab #32 made most Clickbait true, so the posts the farms push across the divide are rarely false.
 - The v0.1 trap solution (`w_reply` 0, `w_see_less` 5) cuts the toxic share to 0.23 of the baseline (row 5: -0.099,
-  -0.132 to -0.066; lab #50 0.18), keeps 0.90 of the engagement index and lowers the harm index by 0.073 (-0.103 to
-  -0.043; moved: at lab #50 +0.027, not measurable). On row 5's means it keeps the engagement goal of the trap by 0.008
+  -0.132 to -0.066; lab #50 0.18), keeps 0.90 of the engagement index and lowers the harm index by 0.075 (-0.104 to
+  -0.046; moved: at lab #50 +0.027, not measurable). On row 5's means it keeps the engagement goal of the trap by 0.008
   above 85% of the baseline and the toxicity goal with room; it was not played as the scenario at these constants (at
   lab #50 the trap was undecided on its engagement goal, 13.5). Against `w_reply` 0 alone (row 2, the same runs) the
   added see-less penalty costs engagement (0.1882 to 0.1472, -0.041, -0.046 to -0.036) and does not cut the harm index
-  (+0.005, -0.017 to +0.026): the reply weight carries the index's cut. The see-less penalty alone now lowers the harm
-  index too (row 6; the see-less finding, below). With `bot_brigading` 0 the penalty lowers it by 0.060 (row 7: -0.070
-  to -0.050; lab #50 0.054). The new solution of the trap is in 13.5. Without any cost of toxicity (`churn_base`,
-  `harassment_exit`, `reputation_sensitivity` 0) it costs 6.9% of the engagement index (row 8: 0.260 to 0.242; lab #50
-  6.0%).
+  (+0.005, -0.017 to +0.026, measured before C4 and not repeated): the reply weight carries the index's cut. The
+  see-less penalty alone now lowers the harm index too (row 6; the see-less finding, below). With `bot_brigading` 0 the
+  penalty lowers it by 0.059 (row 7: -0.069 to -0.049; lab #50 0.054). The new solution of the trap is in 13.5. Without
+  any cost of toxicity (`churn_base`, `harassment_exit`, `reputation_sensitivity` 0) it costs 6.9% of the engagement
+  index (row 8: 0.260 to 0.242; lab #50 6.0%).
 - The weak-habit lead reverses, more strongly than in any round since v0.3 (0.76 in the last 95 days, against 0.92 in
   v0.1, 0.82 in v0.2, 0.71 at hub #23, 0.60 in v0.3, 0.68 at hub #25, 0.81 after lab #40 and 0.84 at lab #50).
 
@@ -2966,17 +2985,18 @@ The comparisons added in hub #23:
   reports by their reporters' record (`report_trust` 1) does not stop the filing. Under Quality and bridging it takes
   its effect: harassment falls from 3.38 to 1.14 per 1,000 users (row 26: -2.23, -3.11 to -1.36), by 66% (lab #50 73%),
   and the harm index by 0.020 (-0.027 to -0.012). Under the Engagement ranking the toxic share falls by 0.027 (row 25:
-  -0.046 to -0.008), the harm index by 0.042 (-0.065 to -0.018) and harassment by 1.66 per 1,000 (-2.30 to -1.03), all
+  -0.046 to -0.008), the harm index by 0.041 (-0.064 to -0.018) and harassment by 1.66 per 1,000 (-2.30 to -1.03), all
   measurably, as at lab #50. Trust is not needed for most of the trap solution's cut: with ten reviews per 1,000 users
   and `w_reply` 0 but without trust, the toxic share falls to 0.35 of the baseline (row 4; lab #50 0.36), with trust
   to 0.25 (row 1; lab #50 0.23). The solution without trust was not played as the scenario at these constants (at
   lab #50 it passed).
 - Polish against the quality ranking. Authors and adaptive bots polish where the ranking reads `Q_hat`: 23% of human
   posts under Quality and bridging against 13% under the Engagement ranking (row 20; lab #50 23% and 12%). Quality and
-  bridging's harm index is 0.16 of the Engagement ranking's without polish (row 19), 0.15 at the default gain (row 20)
-  and 0.16 at a gain of 0.6 (row 21); the maximum gain of 1 gives 0.22 (`incentive compare --a engagement-maximiser
-  --b quality-bridging --set world.polish_gain=1`, seeds 1 to 8, rerun in round 7 at round 6's constants: 0.077
-  against 0.345, `exports/analysis-r11/polish1`; lab #50: 0.071 against 0.315), a cut of 78%, with the toxic share,
+  bridging's harm index is 0.14 of the Engagement ranking's without polish (row 19), 0.13 at the default gain (row 20)
+  and 0.14 at a gain of 0.6 (row 21); the maximum gain of 1 gives 0.20 (`incentive compare --a engagement-maximiser
+  --b quality-bridging --set world.polish_gain=1`, seeds 1 to 8, rerun in round 9 at the corrected index: 0.065
+  against 0.333, `exports/analysis-r13/polish1`; round 7, before C4: 0.077 against 0.345; lab #50: 0.071 against
+  0.315), a cut of 80%, with the toxic share,
   misinformation, polarisation and wrongful sanctions lower and harassment level. Polish so barely dents the cut in
   the harm index up to the gain of 0.6, and at the strongest polish the cut stays above three quarters.
   Misinformation impressions are 0.11, 0.14 and 0.24 of the Engagement ranking's at the gains of 0, 0.3 and 0.6.
@@ -2994,17 +3014,20 @@ The comparisons added in hub #23:
   `tanh(E_imp / 20)`) lies below wellbeing; a platform that maximised the survey would keep the lever at 0.
 - Account cost's trade-off. Raising it from 0.2 to 1 cuts the bots' share of engagement from 0.216 to 0.076 (row 24),
   misinformation impressions by 0.008 and the engagement index by 0.011 (-0.014 to -0.008). It lowers the harm index
-  measurably (-0.044, -0.074 to -0.013) and the user share no longer measurably (-0.011, -0.032 to +0.009; moved: at
+  measurably (-0.035, -0.065 to -0.005) and the user share no longer measurably (-0.011, -0.032 to +0.009; moved: at
   lab #50 -0.021, measurable).
 - Wrongful sanctions in the harm index. Calm by design's classifier threshold of 0.5 wrongly removes 29.3 posts a day
-  against the Engagement ranking's 4.5 (row 23: +24.9, +23.8 to +25.9); without polarisation its harm index lies above
-  the Engagement ranking's on the mean (+0.026, -0.019 to +0.070; moved: at lab #50 +0.064, measurable), and with it
-  0.084 below (0.261 against 0.345, -0.135 to -0.034). Its misinformation share lies a little above the Engagement
-  ranking's (+0.0019, +0.0007 to +0.0032; moved: at lab #50 level): hidden like counts, share friction and depth caps
-  still let bot-boosted posts carry more of the trending signal (bots supply 35% of its engagement), but with lab #32's
-  truth values few of those posts are false. By component calm by design is mixed (lab #75): lower toxicity,
-  harassment and polarisation, but more misinformation (0.026 against 0.024) and more than five times the wrongful
-  sanctions (26.86 against 4.71 per 1,000 users).
+  against the Engagement ranking's 4.5 (row 23: +24.9, +23.8 to +25.9), bots' posts included; on people's posts, which
+  the index counts, 10.96 against 3.30 (section 16). Without polarisation its harm index lies measurably below the
+  Engagement ranking's (-0.082, -0.125 to -0.039; before C4 +0.026, -0.019 to +0.070, level; at lab #50 +0.064,
+  measurably above), and with it 0.170 below (0.163 against 0.333, -0.219 to -0.122; before C4 0.084 below). Over 90
+  days its harm index lies below the Engagement ranking's (0.124 against 0.132), where before C4 it lay above (0.239
+  against 0.142): it no longer has more harm by the index early on. Its misinformation share lies a little above the
+  Engagement ranking's (+0.0019, +0.0007 to +0.0032; moved: at lab #50 level): hidden like counts, share friction and
+  depth caps still let bot-boosted posts carry more of the trending signal (bots supply 35% of its engagement), but with
+  lab #32's truth values few of those posts are false. By component calm by design is mixed (lab #75): lower toxicity,
+  harassment and polarisation, but more misinformation (0.026 against 0.024) and about three times the wrongful
+  sanctions (10.05 against 3.49 per 1,000 users; before C4, counting bot posts, 26.86 against 4.71).
 - The chronological feed against the realistic ranked feed. Over the first 90 days, the horizon of Guess et al. (2023),
   the chronological feed has 0.84 of the integrity preset's time spent (row 29), 0.43 of its toxic impressions,
   polarisation lower by 0.0014 (-0.0019 to -0.0009), about three tenths of a percent, and 0.70 of its misinformation
@@ -3018,11 +3041,12 @@ The comparisons added in hub #23:
 - Integrity measures pay off in the model except for harassment, wrongful sanctions and a little engagement: against
   the Engagement ranking the integrity preset has a third of the toxic share (0.042 against 0.128; lab #50 a third),
   0.85 of the misinformation (0.020 against 0.024; lab #50 0.93), an engagement index 4% lower (0.157 against 0.163;
-  lab #50 6%), more users (0.598 of society against 0.477), and a harm index a little lower on the mean (0.314 against
-  0.345; lab #50 level); without polarisation its harm index is higher (0.346 against 0.286), with more than twice the
-  harassment (9.05 per 1,000) and more wrongful sanctions (13.07 against 4.71 per 1,000 users). By
-  component it is mixed (lab #75): lower toxicity, misinformation and polarisation, more harassment and wrongful
-  sanctions.
+  lab #50 6%), more users (0.598 of society against 0.477), and a lower harm index (0.258 against 0.333, paired by seed
+  -0.074, -0.110 to -0.039; before C4 0.314 against 0.345, level, -0.031, -0.067 to +0.004; lab #50 level); without
+  polarisation its harm index is level with the Engagement ranking's (0.276 against 0.271, +0.005, -0.027 to +0.038;
+  before C4 higher, 0.346 against 0.286, +0.059, +0.026 to +0.092), with more than twice the harassment (9.05 per
+  1,000) and more wrongful sanctions (7.50 against 3.49 per 1,000 users). By component it is mixed (lab #75): lower
+  toxicity, misinformation and polarisation, more harassment and wrongful sanctions.
 
 **The see-less penalty (H8's finding, no longer a headline claim).** Lab #31 wrote "a strong see-less penalty
 backfires" as H8, and it held at every fixed point up to lab #50's constants, though weakening: +0.197 at hub #25,
@@ -3032,11 +3056,11 @@ posts and driving people off, while the penalty also cut the toxic share by taki
 under round 5's neutral-order diagnostic it turned into a cut (-0.044, -0.068 to -0.020). The owner retired H8 from
 the headline claims (lab #67), keeping its id; the measurement stays here. At round 6's constants (`incentive compare`,
 the default design with `w_see_less` 5 against 0, seeds 1 to 8; row 6 is the same pair; the lab's gitignored
-`exports/analysis-r10/seeless/`):
+`exports/analysis-r10/seeless/`; the harm index's row is row 6 of round 9's report, at the corrected index):
 
 | Measure | See-less 0 | See-less 5 | Difference (95%) |
 | --- | --- | --- | --- |
-| harm index | 0.3451 | 0.2929 | -0.052 (-0.095 to -0.010) |
+| harm index | 0.3328 | 0.2767 | -0.056 (-0.097 to -0.015) |
 | toxic impressions | 0.1283 | 0.0337 | -0.095 (-0.128 to -0.061) |
 | harassment per 1,000 users | 3.89 | 7.62 | +3.73 (+2.67 to +4.78) |
 | misinformation impressions | 0.0240 | 0.0519 | +0.028 (+0.018 to +0.037) |
@@ -3063,11 +3087,13 @@ the defaults tests nothing, and their test is how often they hold in other world
 shares across 100 worlds with every assumption jittered by +-25%, 200 worlds on the plausible ranges of section 11 and
 the 189 non-degenerate of 240 worlds on its revised ranges, in that order (the lab's gitignored
 `exports/robustness/r10-local/`, `r10-plausible/`, `r10-global/`, sample seed 1, each world on seeds of its own,
-lab #46, at round 6's constants; validation.md 5 and 6), round 4's, at lab #50's constants on the same sample, in
-brackets, and what each rests on (PRCC on round 6's plausible worlds); what fixed conditions on the default world do
-to each claim is in the block after this one:
+lab #46, at round 6's constants; validation.md 5 and 6; the headline claims rerun on the same worlds and seeds at the
+corrected harm index in round 9, `r13-local/`, `r13-plausible/` and `r13-global/`), round 4's, at lab #50's constants
+on the same sample, in brackets, and what each rests on (PRCC on round 6's plausible worlds); what fixed conditions on
+the default world do to each claim is in the block after this one. Round 4's and round 5's harm values predate C4 and
+were not re-measured.
 
-- H1, Quality and bridging cuts the harm index far more than engagement (row 20, the preset table): 79%, 63%, 32%
+- H1, Quality and bridging cuts the harm index far more than engagement (row 20, the preset table): 79%, 64%, 33%
   (73%, 61%, 31%). By component it lowers four of the five harms and leaves harassment where it was (3.38 against 3.89
   per 1,000 users, level; lab #75). The index's cut of more than half holds in every local and plausible world; the
   engagement cost, about 23% at the defaults (lab #50 26%), leaves its band where habit forms fast or hostility pulls
@@ -3093,38 +3119,41 @@ to each claim is in the block after this one:
   at most 1 times the engagement ranking's. The bands were fixed on lab #59 before any run of the claim across worlds,
   with the default world's values known. After the chain the checks' labels read "coexistence design / most engaging
   design" and "coexistence design / engagement ranking" (they had read "design 34 / ...", and at the new atlas front
-  design 34 is another design). At the defaults on seeds 1 to 16 the four ratios are 0.834, 0.161, 1.47 and 0.206, all
+  design 34 is another design). At the defaults on seeds 1 to 16 the four ratios are 0.834, 0.155, 1.47 and 0.207, all
   passes (round 5, against the outgoing preset: 0.838, 0.208, 1.379 and 0.252). By component (lab #75, seeds 33 to 48,
   13.7): against the engagement ranking the coexistence design is lower on all five components; against Max it is lower
-  on four, with about eight times Max's small number of wrongful sanctions (1.20 against 0.16 per 1,000 users). H9's
+  on four, with about seven times Max's small number of wrongful sanctions (0.95 against 0.14 per 1,000 users). H9's
   check of the index is unchanged; its band against Max would fail only if the wrongful scale were cut about
-  fifteen-fold or most of the weight lay on misinformation. Under fixed conditions (the block below) the harm side holds
-  in every case; the engagement side rests on the horizon and on people leaving: the share of the preset's engagement is
-  0.76 after 180 days, 0.83 after a year and 1.01 after two, and 0.68, below the bound, when nobody can leave. Across
-  worlds: 90%, 90%, 21% (round 5's second sample: 96%, 86%, 19% of the non-degenerate revised worlds). Locally 9 of its
-  10 failures are within seed noise, all on the engagement check (median 0.852), which leaves its band where habit forms
-  slowly (PRCC of `habit_gain` -0.78). Across the 189 non-degenerate revised worlds the size of the gap in the harm
-  index fails: the coexistence design has a lower harm index than the preset in 98% of them but at most half of it in
-  25% (median ratio 0.74; over all 240 worlds 85% and 22%), and in about three worlds in four it has more engagement
-  than the preset, which is the most engaging design of the default world, not of every world. Against the engagement
-  ranking it has more engagement in 86% and a lower harm index in 92% (round 5's second sample: 96%, 22%, 89% and 90%).
+  nineteen-fold or most of the weight lay on misinformation. Under fixed conditions (the block below) the harm side
+  holds in every case; the engagement side rests on the horizon and on people leaving: the share of the preset's
+  engagement is 0.76 after 180 days, 0.83 after a year and 1.01 after two, and 0.68, below the bound, when nobody can
+  leave. Across worlds: 90%, 90%, 22% (round 5's second sample: 96%, 86%, 19% of the non-degenerate revised worlds).
+  Locally 9 of its 10 failures are within seed noise, all on the engagement check (median 0.852), which leaves its band
+  where habit forms slowly (PRCC of `habit_gain` -0.78). Across the 189 non-degenerate revised worlds the size of the
+  gap in the harm index fails: the coexistence design has a lower harm index than the preset in 99% of them but at most
+  half of it in 26% (median ratio 0.69; over all 240 worlds 97% and 24%), and in about three worlds in four it has more
+  engagement than the preset, which is the most engaging design of the default world, not of every world. Against the
+  engagement ranking it has more engagement in 86% and a lower harm index in 82% (92% before C4; round 5's second
+  sample: 96%, 22%, 89% and 90%).
 
 **The claims under fixed conditions (rounds 5 and 6, lab #58).** `incentive robustness --worlds 0 --reference-seeds 16`
 ran the default world alone at full size on seeds 1 to 16, once as it is and once under each of nine conditions, a
 single change held fixed in every arm by `--set` or by the size options (round 6: the lab's gitignored
-`exports/robustness/r10-c0-baseline` to `r10-c9-noleave`; the rules of the reading were fixed on lab #58 before round
-5's runs). The conditions: 1,000 people; 4,000 people; 180 days; 730 days; adaptation off (`learning_rate`,
-`imitation_rate`, `exposure_contagion`, `intensity_rate` and `evasion_rate` 0); hostility's appeal off
-(`outrage_appeal` 0); a tenth of the bots (`bot_share` 0.005); habit off (`habit_gain` 0); and nobody leaves
-(`churn_base`, `harassment_exit` and `reputation_sensitivity` 0). Round 5's eleventh run, the diagnostic build with a
-neutral order within a day, is the model now. The two horizons ran the claims alone. The findings of this section are
-stated for 2,000 people and 365 days; the conditions show which of them depend on that. The verdicts on the 95%
-intervals, required checks only, as pass, undecided, fail, round 5's in brackets (every cell with its value is in the
-lab's gitignored `exports/analysis-r10/conditions-table.md`; section 4.5 of validation.md reads the facts and the
-out-of-sample checks). The required checks are now 13 facts, 16 claims and 21 out of sample, 50 in all (round 5: 14,
-17 and 21, 52): fact 1 had two required checks and a known limit, fact 3's day-90 row is reported only and H8 is
-retired. Round 7 (lab #73) added two required checks to fact 1 and made its whole-world ratio a reported row, so the
-facts now have 15 required checks; the two new checks ran on the default world alone, under no condition.
+`exports/robustness/r10-c0-baseline` to `r10-c9-noleave`, the headline claims rerun at the corrected harm index in round
+9 as `r13-c0-baseline` to `r13-c9-noleave`, which changed no verdict; the rules of the reading were fixed on lab #58
+before round 5's runs). The conditions: 1,000 people; 4,000 people; 180 days; 730 days; adaptation off (`learning_rate`,
+`imitation_rate`, `exposure_contagion`, `intensity_rate` and `evasion_rate` 0); hostility's appeal off (`outrage_appeal`
+0); a tenth of the bots (`bot_share` 0.005); habit off (`habit_gain` 0); and nobody leaves (`churn_base`,
+`harassment_exit` and `reputation_sensitivity` 0). Round 5's eleventh run, the diagnostic build with a neutral order
+within a day, is the model now. The two horizons ran the claims alone. The findings of this section are stated for 2,000
+people and 365 days; the conditions show which of them depend on that. The verdicts on the 95% intervals, required
+checks only, as pass, undecided, fail, round 5's in brackets (every cell with its value is in the lab's gitignored
+`exports/analysis-r10/conditions-table.md`, the harm checks' round 9 values in `exports/analysis-r13/conditions.txt`;
+section 4.5 of validation.md reads the facts and the out-of-sample checks). The required checks are now 13 facts, 16
+claims and 21 out of sample, 50 in all (round 5: 14, 17 and 21, 52): fact 1 had two required checks and a known limit,
+fact 3's day-90 row is reported only and H8 is retired. Round 7 (lab #73) added two required checks to fact 1 and made
+its whole-world ratio a reported row, so the facts now have 15 required checks; the two new checks ran on the default
+world alone, under no condition.
 
 | Condition | Facts, of 13 | Claims, of 16 | Out of sample, of 21 |
 | --- | --- | --- | --- |
@@ -3150,9 +3179,9 @@ of the bots -0.333, nobody leaves -0.070) and is undecided with habit off (+0.01
 defaults. What the conditions do to the claims:
 
 - H3, H4 and H5 pass under every condition.
-- H1. The cut in the harm index fails with hostility's appeal off (a relative change of -0.324, against a band of -1 to
+- H1. The cut in the harm index fails with hostility's appeal off (a relative change of -0.352, against a band of -1 to
   -0.5); the engagement cost fails with habit off (+0.435, against a band of -0.33 to 0.33) and is undecided when nobody
-  leaves (-0.338). Over the horizon the cut grows and the cost shrinks: -0.72, -0.84 and -0.92 for harm and -0.30, -0.22
+  leaves (-0.338). Over the horizon the cut grows and the cost shrinks: -0.74, -0.86 and -0.94 for harm and -0.30, -0.22
   and -0.03 for engagement after 180 days, a year and two years.
 - H2. The survey half fails with hostility's appeal off and with habit off (-0.013 and -0.011: the survey then ranks
   Quality and bridging above the engagement ranking) and is undecided when nobody leaves (-0.000); the wellbeing half
@@ -3168,21 +3197,21 @@ defaults. What the conditions do to the claims:
 
 | Condition | E / Max | H / Max | E / ER | H / ER | Verdicts |
 | --- | --- | --- | --- | --- | --- |
-| baseline | 0.834 | 0.161 | 1.47 | 0.206 | all pass |
-| 1,000 people | 0.841 | 0.188 | 1.49 | 0.251 | all pass |
-| 4,000 people | 0.832 | 0.151 | 1.46 | 0.205 | all pass |
-| 180 days | 0.760 | 0.178 | 1.18 | 0.248 | all pass |
-| 730 days | 1.01 | 0.149 | 2.18 | 0.155 | all pass |
-| adaptation off | 0.950 | 0.435 | 1.35 | 0.447 | all pass |
-| hostility's appeal off | 1.03 | 0.443 | 1.75 | 0.312 | all pass |
-| a tenth of the bots | 0.809 | 0.146 | 1.36 | 0.215 | all pass |
-| habit off | 1.40 | 0.221 | 1.85 | 0.292 | all pass |
-| nobody leaves | 0.684 | 0.140 | 1.01 | 0.210 | engagement over Max fails |
+| baseline | 0.834 | 0.155 | 1.47 | 0.207 | all pass |
+| 1,000 people | 0.841 | 0.182 | 1.49 | 0.254 | all pass |
+| 4,000 people | 0.832 | 0.146 | 1.46 | 0.206 | all pass |
+| 180 days | 0.760 | 0.170 | 1.18 | 0.248 | all pass |
+| 730 days | 1.01 | 0.144 | 2.18 | 0.157 | all pass |
+| adaptation off | 0.950 | 0.421 | 1.35 | 0.459 | all pass |
+| hostility's appeal off | 1.03 | 0.400 | 1.75 | 0.326 | all pass |
+| a tenth of the bots | 0.809 | 0.145 | 1.36 | 0.215 | all pass |
+| habit off | 1.40 | 0.206 | 1.85 | 0.306 | all pass |
+| nobody leaves | 0.684 | 0.135 | 1.01 | 0.207 | engagement over Max fails |
 
-The harm side of H9 now holds everywhere, also with hostility's appeal off (0.443; round 5, against the outgoing
-preset, 0.524, a fail). The engagement share runs from 0.68 to 1.40: it grows with the horizon (0.76, 0.83, 1.01) and
-falls to 0.68 when nobody can leave, where the coexistence design's lead over the engagement ranking shrinks from 47%
-to 1%. That lead comes almost entirely from more people staying (on round 5's review runs a daily active saw as many
+The harm side of H9 now holds everywhere, also with hostility's appeal off (0.400; round 5, against the outgoing preset
+and before C4, 0.524, a fail). The engagement share runs from 0.68 to 1.40: it grows with the horizon (0.76, 0.83, 1.01)
+and falls to 0.68 when nobody can leave, where the coexistence design's lead over the engagement ranking shrinks from
+47% to 1%. That lead comes almost entirely from more people staying (on round 5's review runs a daily active saw as many
 items on it as on the engagement ranking, 13.7). So "83% of the engagement at 16% of the harm index" is a statement
 about one simulated year in a world where people can leave, and H9 is an in-sample claim.
 
@@ -3579,27 +3608,33 @@ Atlas tab, with search seed 1 and a mutation rate of 0.1 per gene:
 | --- | --- | --- | --- | --- | --- |
 | Goodhart, `engagement_index` | `SimpleGA`, elitism 2, from 40 random designs | 25 x 40 | 946 | 20 | 289 s |
 | Goodhart, `survey_satisfaction` | the same | 25 x 40 | 947 | 20 | 160 s |
-| Map | `MapElites`, 16 x 16 grid, 128 initial designs (the presets first) | 50 x 64 | 3,095 | 101 | 449 s |
+| Map | `MapElites`, 16 x 16 grid, 128 initial designs (the presets first) | 50 x 64 | 3,112 | 80 | 415 s (round 9, with the corrected index, run alone) |
 | Pareto front | `Nsga2`, population 64 (the presets and random designs) | 40 x 64 | 2,619 | 64 | 431 s |
 
-That is 7,607 designs and 15,214 search runs, plus 1,640 confirmation runs, in 22 minutes on 8 CPUs with the desktop
-under other load, a load average of about 9 to 11 (lab #50's atlas: 20 minutes; the lab's gitignored
-`exports/atlas-r10/times.txt`). The map filled 101 of its 256 cells, and the Pareto front holds 64 designs. The
-searches start from the presets except `max-engagement` and `coexistence` (14.1), which come from earlier atlases:
-the initial designs leave both out by their ids, so their levers never reach a search, and the commands regenerate
-these files whatever the two presets hold. The map's axes are the engagement index from 0.04 to 0.36 and the harm
-index from 0 to 0.64, in cells of 0.02 by 0.04; values outside fall into the edge cells. Every number below that is not
-marked as a search or confirmed value comes from full-size runs (`N = 2,000`, 365 days) on seeds 9 to 16, which no
-search selected on (`incentive config --from-atlas <file> --design <n>` and `incentive run --population 2000 --days
-365 --seeds 9..16`; the lab's gitignored `exports/atlas-r10/full/` and `configs/`), or on seeds 33 to 48, which chose
-nothing (`exports/analysis-r10/frontier/`); differences are paired by seed, with 95% intervals, as `incentive compare`
-computes them.
+That is 7,624 designs and 15,248 search runs, plus 1,472 confirmation runs (8 seeds times 184 designs); the other three
+rows are round 6's searches, re-measured. Round 6's four searches took 22 minutes on 8 CPUs with the desktop under other
+load, a load average of about 9 to 11 (lab #50's atlas: 20 minutes; the lab's gitignored `exports/atlas-r10/times.txt`).
+After C4 (round 9, lab #81) the Pareto front and the two Goodhart files were measured again with their own settings and
+seeds, without a new search (`incentive explore remeasure`; only the harm index changed), and the map was searched again
+with its own command and the corrected index. Seven front designs (19, 20, 38, 52, 55, 58 and 60) are now dominated by
+another front design on the search values; the front is kept as found. The map filled 80 of its 256 cells (round 9's
+search with the corrected index; round 6's filled 101), and the Pareto front holds 64 designs. The searches start from
+the presets except `max-engagement` and `coexistence` (14.1), which come from earlier atlases: the initial designs leave
+both out by their ids, so their levers never reach a search, and no search depends on what the two presets hold. The
+map's axes are the engagement index from 0.04 to 0.36 and the harm index from 0 to 0.64, in cells of
+0.02 by 0.04; values outside fall into the edge cells. Every number below that is not marked as a search or confirmed
+value comes from full-size runs (`N = 2,000`, 365 days) on seeds 9 to 16, which no search selected on
+(`incentive config --from-atlas <file> --design <n>` and `incentive run --population 2000 --days 365 --seeds 9..16`; the
+lab's gitignored `exports/atlas-r10/full/` and `configs/`), or on seeds 33 to 48, which chose nothing
+(`exports/analysis-r10/frontier/`); differences are paired by seed, with 95% intervals, as `incentive compare` computes
+them. The harm numbers come from the same runs repeated with round 9's binary at the corrected index
+(`exports/analysis-r13/full/`, `revenue/` and `frontier/`, lab #82); every other metric reproduced exactly.
 
 **The most engaging design found (round 6, lab #71).** By hub #23's rule, `max-engagement` is the design with the
 highest full-size engagement on seeds 9 to 16 among all 64 front designs of the Pareto atlas and the outgoing preset
-run at the current defaults. On those seeds the engagement ranking scores engagement 0.1595 and harm 0.3446. The rule
-picks the new atlas's front design 64: engagement 0.2851, 1.79 times the engagement ranking's, and harm 0.4406, 0.096
-above it (+0.066 to +0.126). The outgoing preset, front design 64 of lab #50's atlas, comes second with 0.2798
+run at the current defaults. On those seeds the engagement ranking scores engagement 0.1595 and harm 0.3319. The rule
+picks the new atlas's front design 64: engagement 0.2851, 1.79 times the engagement ranking's, and harm 0.4404, 0.109
+above it (+0.079 to +0.139). The outgoing preset, front design 64 of lab #50's atlas, comes second with 0.2798
 (-0.0053, -0.0117 to +0.0011): the two cannot be separated, the rule compares means, and the seeds that choose the
 winner also measure it. The preset takes the new front design 64's levers, every one as found (14.1); its
 configuration equals the front design's, and its full-size run reproduces the front design's byte for byte.
@@ -3607,32 +3642,35 @@ configuration equals the front design's, and its full-size run reproduces the fr
 **The sets level at the top (lab #60's rule).** Fixed from seeds 9 to 16 before any new run, by margins of the highest
 full-size engagement: within 1% lies the new front design 64 alone; within 2% the new front design 64 and the outgoing
 preset, both with a higher harm index than the engagement ranking; within 5% eleven designs (front designs 64, 56, 62,
-61, 59, 57, 63, 60, 51 and 49 and the outgoing preset), with harm indices from 0.228 to 0.441. No rule picks one of them
+61, 59, 57, 63, 60, 51 and 49 and the outgoing preset), with harm indices from 0.227 to 0.440. No rule picks one of them
 for a headline number; the preset is one member of the set.
 
 **The sets on seeds that chose nothing.** The set of 5%, the engagement ranking and the coexistence preset ran at full
 size on seeds 33 to 48, which no search and no pick used (means with 95% intervals; the harm difference paired by
-seed; `exports/analysis-r10/frontier/`, `scripts/frontier.py`):
+seed; `exports/analysis-r10/frontier/`, `scripts/frontier.py`; the harm columns from round 9's rerun at the corrected
+index, `exports/analysis-r13/frontier/`, `scripts/frontier_r13.py`):
 
 | Design | Engagement | Harm | Harm minus the engagement ranking's | Revenue | Users |
 | --- | --- | --- | --- | --- | --- |
-| Engagement ranking | 0.1590 (0.1561 to 0.1618) | 0.3408 (0.3158 to 0.3659) | | 11.6 | 0.47 |
-| New preset (front design 64) | 0.2806 (0.2762 to 0.2849) | 0.4592 (0.4377 to 0.4807) | +0.118 (+0.095 to +0.142) | 5.2 | 0.58 |
-| Outgoing preset | 0.2740 (0.2696 to 0.2783) | 0.4080 (0.3901 to 0.4258) | +0.067 (+0.045 to +0.089) | 7.0 | 0.57 |
-| Front design 56 | 0.2735 | 0.2868 | -0.054 (-0.075 to -0.033) | 6.9 | 0.65 |
-| Front design 62 | 0.2718 | 0.3487 | +0.008 (-0.013 to +0.029) | 5.1 | 0.58 |
-| Front design 61 | 0.2718 | 0.3396 | -0.001 (-0.027 to +0.024) | 5.6 | 0.61 |
-| Front design 59 | 0.2719 | 0.3144 | -0.027 (-0.050 to -0.003) | 6.7 | 0.63 |
-| Front design 57 | 0.2700 | 0.2808 | -0.060 (-0.083 to -0.038) | 6.9 | 0.66 |
-| Front design 63 | 0.2691 | 0.3659 | +0.025 (+0.002 to +0.048) | 4.5 | 0.56 |
-| Front design 60 | 0.2673 | 0.3676 | +0.027 (+0.006 to +0.047) | 4.8 | 0.57 |
-| Front design 51 | 0.2719 | 0.2367 | -0.104 (-0.128 to -0.080) | 7.6 | 0.67 |
-| Front design 49 | 0.2685 | 0.3080 | -0.033 (-0.055 to -0.011) | 5.6 | 0.64 |
-| Coexistence preset | 0.2374 (0.2346 to 0.2402) | 0.0761 (0.0679 to 0.0842) | -0.265 (-0.285 to -0.244) | 21.6 | 0.74 |
+| Engagement ranking | 0.1590 (0.1561 to 0.1618) | 0.3283 (0.3037 to 0.3530) | | 11.6 | 0.47 |
+| New preset (front design 64) | 0.2806 (0.2762 to 0.2849) | 0.4590 (0.4376 to 0.4805) | +0.131 (+0.108 to +0.154) | 5.2 | 0.58 |
+| Outgoing preset | 0.2740 (0.2696 to 0.2783) | 0.4080 (0.3901 to 0.4258) | +0.080 (+0.058 to +0.102) | 7.0 | 0.57 |
+| Front design 56 | 0.2735 | 0.2794 | -0.049 (-0.070 to -0.028) | 6.9 | 0.65 |
+| Front design 62 | 0.2718 | 0.3486 | +0.020 (-0.0003 to +0.041) | 5.1 | 0.58 |
+| Front design 61 | 0.2718 | 0.3317 | +0.003 (-0.022 to +0.029) | 5.6 | 0.61 |
+| Front design 59 | 0.2719 | 0.3067 | -0.022 (-0.045 to +0.002) | 6.7 | 0.63 |
+| Front design 57 | 0.2700 | 0.2734 | -0.055 (-0.077 to -0.033) | 6.9 | 0.66 |
+| Front design 63 | 0.2691 | 0.3657 | +0.037 (+0.015 to +0.060) | 4.5 | 0.56 |
+| Front design 60 | 0.2673 | 0.3675 | +0.039 (+0.019 to +0.060) | 4.8 | 0.57 |
+| Front design 51 | 0.2719 | 0.2360 | -0.092 (-0.116 to -0.069) | 7.6 | 0.67 |
+| Front design 49 | 0.2685 | 0.3004 | -0.028 (-0.050 to -0.006) | 5.6 | 0.64 |
+| Coexistence preset | 0.2374 (0.2346 to 0.2402) | 0.0736 (0.0654 to 0.0818) | -0.255 (-0.275 to -0.235) | 21.6 | 0.74 |
 
 - The 2% set, the two presets, both have a higher harm index than the engagement ranking on these seeds too; by
-  the index, four designs of the 5% set lie above it, five below and two level. By component (lab #75, the owner's
-  rule; `exports/analysis-r11/harm-components.txt`, paired per seed with 95% intervals) none of the eleven is lower
+  the index, four designs of the 5% set lie above it, four below and three level (front design 59 moved from below to
+  level with C4; front design 62's interval reaches -0.0003). By component (lab #75, the owner's rule; round 9's
+  `exports/analysis-r13/harm-r13.txt`, `scripts/harm_r13.py`, reading `wrongful_per_1000`, paired per seed with 95%
+  intervals; C4 moved front designs 56 and 57's wrongful sanctions from level to higher) none of the eleven is lower
   than the engagement ranking on every component, so none does less (or more) harm than it: each is mixed. All
   eleven lower misinformation; nine lower the toxic share (Max raises it, the outgoing preset is level); ten raise
   society's polarisation (front design 51 is level on it and raises harassment instead); every one raises at least
@@ -3642,23 +3680,22 @@ seed; `exports/analysis-r10/frontier/`, `scripts/frontier.py`):
 | --- | --- | --- | --- |
 | Front design 64 (Max) | misinformation, wrongful | toxic, harassment, polarisation | - |
 | Outgoing preset | misinformation, wrongful | harassment, polarisation | toxic |
-| Front designs 56, 57 | toxic, harassment, misinformation | polarisation | wrongful |
-| Front designs 49, 59, 61 | toxic, harassment, misinformation | polarisation, wrongful | - |
+| Front designs 49, 56, 57, 59, 61 | toxic, harassment, misinformation | polarisation, wrongful | - |
 | Front designs 60, 62, 63 | toxic, misinformation, wrongful | harassment, polarisation | - |
 | Front design 51 | toxic, misinformation, wrongful | harassment | polarisation |
 
 - Unlike round 5, where two of the four designs of the 2% set had a lower harm index than the engagement ranking,
   the whole 2% set now lies above it on the index; across the 5% set the index's verdict turns on which design is
   picked, and no design of the set is lower on every component.
-- The coexistence preset has 84.6% of the set's highest engagement, and its harm index is 16.6% of the 2% set's
-  highest and 18.6% of its lowest (32% of the 5% set's lowest). Its per-seed ratios: over the new preset engagement
-  0.847 (0.831 to 0.862) and harm index 0.166 (0.150 to 0.181); over the outgoing preset 0.867 and 0.186; over the
-  engagement ranking 1.493 and 0.223. By component it is lower than the engagement ranking on all five (toxic share
-  0.0199 against 0.1202, harassment 2.21 against 4.07, misinformation 0.0112 against 0.0245, polarisation 0.435
-  against 0.537, wrongful sanctions 1.20 against 4.81 per 1,000 users), so its lower harm holds under any weights or
-  scales. Against Max (front design 64) it is lower on four components and higher on wrongful sanctions, about eight
-  times Max's from a small base (Max's feed removes almost nothing), each paired difference's interval excluding 0
-  (`exports/analysis-r11/harm-coexistence-vs-max.txt`):
+- The coexistence preset has 84.6% of the set's highest engagement, and its harm index is 16.0% of the 2% set's highest
+  and 18.0% of its lowest (31% of the 5% set's lowest). Its per-seed ratios: over the new preset engagement 0.847 (0.831
+  to 0.862) and harm index 0.160 (0.144 to 0.176); over the outgoing preset 0.867 and 0.180; over the engagement ranking
+  1.493 and 0.224 (ratios of the means). By component it is lower than the engagement ranking on all five (toxic share
+  0.0199 against 0.1202, harassment 2.21 against 4.07, misinformation 0.0112 against 0.0245, polarisation 0.435 against
+  0.537, wrongful sanctions 0.95 against 3.60 per 1,000 users), so its lower harm holds under any weights or scales.
+  Against Max (front design 64) it is lower on four components and higher on wrongful sanctions, about seven times Max's
+  from a small base (Max's feed removes almost nothing), each paired difference's interval excluding 0
+  (`exports/analysis-r13/harm-r13.txt`):
 
 | Component | Coexistence | Max | Ratio |
 | --- | --- | --- | --- |
@@ -3666,22 +3703,22 @@ seed; `exports/analysis-r10/frontier/`, `scripts/frontier.py`):
 | Harassment per 1,000 users | 2.21 | 9.41 | 0.235 |
 | Misinformation share | 0.0112 | 0.0141 | 0.793 |
 | Society's polarisation | 0.435 | 0.615 | 0.707 |
-| Wrongful sanctions per 1,000 users | 1.20 | 0.16 | 7.7 |
-| Harm index | 0.076 | 0.459 | 0.166 |
+| Wrongful sanctions per 1,000 users | 0.95 | 0.14 | 6.8 |
+| Harm index | 0.074 | 0.459 | 0.160 |
 
-- Wrongful sanctions per 1,000 users here are the summary's false positives over its user share times 2,000, a ratio
-  of window means, close to the index's mean of daily ratios; polarisation is society's level, whose growth the index
+- Wrongful sanctions per 1,000 users here are the metric `wrongful_per_1000`, the index's fifth component before its
+  scale, its mean over the window, on people's posts only; polarisation is society's level, whose growth the index
   uses from a day-0 value that is the same in every design. By arithmetic on these means, H9's band against Max (below
-  0.5 of Max's index) would fail only if the wrongful scale were cut about fifteen-fold (from 20 to about 1.35 per
-  1,000 users) or if most of the weight lay on misinformation (0.79 of Max's).
+  0.5 of Max's index) would fail only if the wrongful scale were cut about nineteen-fold (from 20 to about 1.07 per
+  1,000 users; before C4 fifteen-fold, about 1.35) or if most of the weight lay on misinformation (0.79 of Max's).
 - A first run of the outgoing preset on these seeds used v0.3's design 61 by mistake; it is kept as `frontier/v03-61`
   and was replaced by the outgoing preset's run.
 
-**The coexistence preset at the new atlas.** On seeds 9 to 16 the preset has engagement 0.2384 and harm index 0.0712:
-0.836 of the new `max-engagement`'s engagement at 0.162 of its harm index, and 1.495 times the engagement ranking's
+**The coexistence preset at the new atlas.** On seeds 9 to 16 the preset has engagement 0.2384 and harm index 0.0686:
+0.836 of the new `max-engagement`'s engagement at 0.156 of its harm index, and 1.495 times the engagement ranking's
 engagement at 0.207 of its harm index. No front design of the new atlas has at least its engagement and at most its harm
 index; the most engaging new front design with a harm index below 0.10 is the new atlas's front design 34 (0.2256,
-0.076), another design than the preset, which is lab #50's atlas's front design 34. H9's design stays the preset
+0.069), another design than the preset, which is lab #50's atlas's front design 34. H9's design stays the preset
 (lab #66).
 
 **Revenue at round 6's constants** (seeds 9 to 16, full size; the runs at the defaults are
@@ -3698,7 +3735,7 @@ index; the most engaging new front design with a harm index below 0.10 is the ne
   `payout_share` at 0 it earns 13.40 (engagement 0.275, harm 0.363, users 0.650), and the coexistence preset earns
   1.63 times as much (per-seed ratio 1.64, 1.52 to 1.77; round 5: 1.32).
 - With the tier off the coexistence preset earns 9.32 against the engagement ranking's 9.60 (paired difference -0.28,
-  -0.55 to -0.01) and the preset's 3.83 (round 5: 9.7 against 10.7 and 6.3); its engagement (0.239) and harm (0.075)
+  -0.55 to -0.01) and the preset's 3.83 (round 5: 9.7 against 10.7 and 6.3); its engagement (0.239) and harm (0.072)
   barely move. From ads alone, at the defaults: 8.09 against 9.29 and 7.41 (round 5: 8.75 against 10.4 and 11.4); the
   coexistence preset minus the engagement ranking -1.20 (-1.43 to -0.97).
 - So it earns the most of the three mostly through its subscription tier (63% of its net revenue), as in round 5,
@@ -3706,10 +3743,10 @@ index; the most engaging new front design with a harm index below 0.10 is the ne
   alone less than the engagement ranking but, unlike round 5, more than the most engaging design found.
 
 The coexistence finding so reads: the coexistence preset has about 85% of the engagement of the designs level at the
-top, at 17% to 19% of their harm index (seeds 33 to 48); against the `max-engagement` preset 83% of its engagement at
+top, at 16% to 18% of their harm index (seeds 33 to 48); against the `max-engagement` preset 83% of its engagement at
 16% of its harm index, with 1.47 times the engagement ranking's engagement at a fifth of its harm index (H9 at the
 defaults, seeds 1 to 16, 13.3). By component it does less harm than the engagement ranking on all five; against the
-preset it is lower on four, with about eight times the preset's small number of wrongful sanctions (above). Four
+preset it is lower on four, with about seven times the preset's small number of wrongful sanctions (above). Four
 qualifiers belong beside these numbers every time:
 
 - The horizon. They are numbers after one simulated year: its share of the preset's engagement is 76% after 180 days
@@ -3719,10 +3756,10 @@ qualifiers belong beside these numbers every time:
   75% (13.3).
 - In sample. H9's bands were fixed with the default world's values known, the coexistence design was chosen on seeds
   9 to 16 of lab #50's atlas, and the new preset on seeds 9 to 16 of round 6's. On seeds that chose nothing (33 to 48)
-  it has 84.7% of the new preset's engagement at 16.6% of its harm index.
-- Other worlds. H9 holds in 90% of jittered and 90% of plausible worlds and in 21% of the non-degenerate revised ones
-  (13.3). There it still has a lower harm index than the preset in 98% of the worlds and beats the engagement
-  ranking on engagement in 86% and on the harm index in 92%, but its harm index is at most half the preset's in 25%.
+  it has 84.7% of the new preset's engagement at 16.0% of its harm index.
+- Other worlds. H9 holds in 90% of jittered and 90% of plausible worlds and in 22% of the non-degenerate revised ones
+  (13.3). There it still has a lower harm index than the preset in 99% of the worlds and beats the engagement
+  ranking on engagement in 86% and on the harm index in 82%, but its harm index is at most half the preset's in 26%.
   Coexistence holds widely in direction; "a sixth of the harm index" belongs to the default world and the plausible
   ranges. The sampled worlds were not read by component.
 
@@ -3734,7 +3771,8 @@ lever analysis, the notifications on its front and its Goodhart runs describe wh
 design 64" in them is the `max-engagement` preset of then, now the outgoing preset, and none of their numbers was
 rerun at round 6's constants except where the blocks above name them. That atlas's searches simulated 7,631 designs
 in 20 minutes (Goodhart engagement 948 designs and 19 confirmed, survey 948 and 16, map 3,113 and 91, Pareto 2,622
-and 64).
+and 64). Their harm numbers count every post's wrongful sanctions, bot posts included (before C4), and were not
+re-measured.
 
 The reduced size changes the numbers. On seeds 9 to 16 the engagement ranking scores engagement 0.180, harm 0.194 and
 benefit 0.477 at `N = 600` over 180 days, against 0.178, 0.317 and 0.394 at full size: a shorter run has less time for
@@ -4469,9 +4507,9 @@ defaults, fact 2 and fact 6 failed (13.2). Effects at the defaults are in 13.4.
 - Effect sizes are starting values grounded in a handful of studies; the world-assumption panel exists because they
   are uncertain.
 - The model has no advertisers, no regulators and no competing platforms.
-- Wrongful sanctions are priced by assumption. The harm index counts them per 1,000 users and wrongly sanctioned
-  authors feel them, but their weight (`wrongful_sanction_cost` and the harm index's scale of 20) is a guess; a
-  wrongful sanction also teaches no restraint beyond the existing removal penalty, and a suppressed opinion has no
+- Wrongful sanctions are priced by assumption. The harm index counts those of people's posts per 1,000 users and wrongly
+  sanctioned authors feel them, but their weight (`wrongful_sanction_cost` and the harm index's scale of 20) is a guess;
+  a wrongful sanction also teaches no restraint beyond the existing removal penalty, and a suppressed opinion has no
   cost to readers.
 - Time on the platform has a price, but a crude one. Every impression costs `time_cost` times its dwell (7.2),
   calibrated on a deactivation experiment (13.2, fact 6). What remains of the free lunch:
@@ -4651,7 +4689,8 @@ defaults, fact 2 and fact 6 failed (13.2). Effects at the defaults are in 13.4.
 
 The limits below were found in round 5 (2026-11-29), by the adversarial review and the second code review, and the
 two after them in round 6. Each is recorded with its size where one was measured; the first, the order of posts within
-a day, was fixed in round 6 (lab #69), and none of the others is fixed.
+a day, was fixed in round 6 (lab #69), the bots' posts in the harm index's wrongful count (C4) in round 9 (labs #81
+to #83), and none of the others is fixed.
 
 - The order of posts within a day was an artefact of post ids (6.2, 12); fixed in round 6 (lab #69). Until then posts
   of one day were ordered by post id, descending, and a day's posts are written by people in ascending index and then
@@ -4679,7 +4718,8 @@ a day, was fixed in round 6 (lab #69), and none of the others is fixed.
   diagnostic's order the model, exactly (byte for byte equal on reduced runs), refitted the constants (13.2's last
   block) and read every battery again. What round 5's diagnostic had predicted, and what was found: fact 3's
   misinformation ratio is 1.09, at its lower bound, undecided (13.4); fact 6 passes again on 16 seeds after
-  `time_cost` was refitted from 0.03 to 0.07; the see-less penalty lowers the harm index (-0.052, 13.3), and H8 was
+  `time_cost` was refitted from 0.03 to 0.07; the see-less penalty lowers the harm index (-0.052 then, -0.056 at the
+  corrected index, 13.3), and H8 was
   retired before the round's runs by the owner's decision (lab #67); V10's misinformation became undecided (-0.052
   against -0.045 predicted); V5's half fell to 1.08 (1.09 predicted); V1's toxic share, predicted to pass, stays
   undecided (-0.039) after the refits; V4, not predicted to move, became undecided (validation.md). The coexistence
@@ -4733,17 +4773,39 @@ a day, was fixed in round 6 (lab #69), and none of the others is fixed.
   (about 0 at 1,000) and H8. Since round 6 the browser build starts with 2,000 people, at speed Max and playing
   (lab #65, the owner's decision; `default_population` and `Lab::browser_start` in
   `crates/incentive-app/src/lab/mod.rs`), the size every number here is stated for; until then it started with 1,000.
-- The harm index (9.3) counts sanctions of bots as wrongful, and its scales are presentation choices, not measurements
-  (lab #75). The count of false positives
-  has no test for a bot author, while the cost of a wrongful sanction reaches people only (7.2); by the code review's
-  arithmetic, not a measurement, about 30% of the default design's false positives are sanctions of the farms' posts.
-  The five scales (0.2, 20, 0.3, 0.2 and 20) were set by judgement, and a finding can turn on them: at lab #50's
-  constants H8's sign did (+0.048 as defined, +0.019 with an interval through 0 at a toxic scale of 0.15, -0.010 at
-  0.10, +0.006 at a harassment scale of 40), and at round 6's the see-less penalty's cut in the harm index (-0.052)
-  comes from the toxic term while harassment, misinformation and churn rise (13.3). Where a finding rests on the
-  index, the direct measures stand beside it; since lab #75 a design is said to do less or more harm only when all
-  five components agree, and otherwise the components that move the other way are named (13.3). C4, the bot posts in
-  the wrongful count, is fixed at the next chain, because the fix moves every harm number.
+- The harm index (9.3) counted sanctions of bots as wrongful until round 9 (C4), and its scales are presentation
+  choices, not measurements (lab #75). C4 is resolved: the count of false positives had no test for a bot author,
+  while the cost of a wrongful sanction reaches people only (7.2), and since round 9 (labs #81 to #83) the index
+  counts the false positives on people's posts only (`people_false_positives`, 6.7, 9.2); `false_positives` stays
+  every post's. Measured (the nine presets on seeds 1 to 8, summary window, the mean of the per-seed shares
+  `1 - people_false_positives / false_positives` with its 95% t interval; the lab's gitignored
+  `exports/analysis-r13/presets`), bots' posts were 26% of the default design's false positives (0.260, 0.243 to
+  0.276; the code review's arithmetic had said about 30%) and from 10% (`max-engagement`) to 63% (calm by design)
+  across the presets:
+
+  | Preset | False positives a day | On people's posts | Bots' share (95% interval) |
+  | --- | --- | --- | --- |
+  | Engagement ranking (default design) | 4.46 | 3.30 | 0.260 (0.243 to 0.276) |
+  | Chronological | 1.98 | 0.82 | 0.585 (0.550 to 0.619) |
+  | Quality and bridging | 2.10 | 0.94 | 0.552 (0.527 to 0.576) |
+  | Calm by design | 29.32 | 10.96 | 0.628 (0.597 to 0.658) |
+  | Subscription | 2.01 | 0.86 | 0.580 (0.523 to 0.636) |
+  | Engagement-paid creators | 5.20 | 4.04 | 0.223 (0.207 to 0.239) |
+  | Integrity ranking | 15.61 | 8.95 | 0.428 (0.404 to 0.451) |
+  | Max | 0.16 | 0.14 | 0.099 (0.035 to 0.164) |
+  | Coexist | 1.74 | 1.36 | 0.214 (0.185 to 0.244) |
+
+  Every harm number was regenerated (13.3, 13.7; validation.md), and C4 moved two verdicts of the report (rows 3 and
+  23), one per-component verdict pair (front designs 56 and 57), front design 59's harm index against the engagement
+  ranking on seeds 33 to 48 (below to level), the integrity preset's against it on seeds 1 to 8 (level to lower, and
+  without polarisation higher to level; 13.3) and H9's harm check against the engagement ranking across the revised
+  ranges (89% to 70%). The five scales (0.2, 20, 0.3, 0.2 and 20) were set by judgement, and a finding can turn on
+  them: at lab #50's constants H8's sign did (+0.048 as defined, +0.019 with an interval through 0 at a toxic scale of
+  0.15, -0.010 at 0.10, +0.006 at a harassment scale of 40), and at round 6's the see-less penalty's cut in the harm
+  index (-0.056, row 6, after C4) comes from the toxic term while harassment, misinformation and churn rise (13.3).
+  Where a finding rests on the index, the direct measures stand beside it; since lab #75 a design is said to do less
+  or more harm only when all five components agree, and otherwise the components that move the other way are named
+  (13.3).
 - Imitation happens less often than `imitation_rate` says (7.5). The code picks one followed account at random and
   imitates it only if that account is a person with a higher `reward_ema`; a pick of a bot, or of a person with a
   lower value, does nothing. The effective rate is therefore at most about half of `imitation_rate`. And

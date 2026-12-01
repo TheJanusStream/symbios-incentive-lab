@@ -122,7 +122,7 @@ metrics! {
     OutrageShare, "outrage_share", "Outrage impressions", Share, Harm, Truth, "Share of impressions with outrage above 0.5.";
     MisinformationShare, "misinformation_share", "Misinformation impressions", Share, Harm, Truth, "Share of impressions with truth below 0.5.";
     HarassmentPer1000, "harassment_per_1000", "Harassment per 1,000 users", Decimal, Harm, Truth, "Harassment events per 1,000 users today.";
-    FalsePositives, "false_positives", "False-positive actions", Count, Harm, Truth, "Posts the classifier removed or demoted although they were not toxic.";
+    FalsePositives, "false_positives", "False-positive actions", Count, Harm, Truth, "Posts the classifier removed or demoted although they were not toxic, bots' posts included.";
     BotEngagementShare, "bot_engagement_share", "Bot engagement", Share, Harm, Truth, "Share of reported engagement that came from bots.";
     BotFlagShare, "bot_flag_share", "Bot reports and marks", Share, Harm, Truth, "Share of reports and see-less marks that brigading bots filed.";
     ReflectivePerImpression, "reflective_per_impression", "Value per impression", Decimal, Participants, Truth, "Mean reflective value of what people were shown.";
@@ -158,8 +158,8 @@ metrics! {
     PolishedShare, "polished_share", "Polished posts", Share, Content, Truth, "Share of today's human posts polished to score higher with the quality classifier.";
     BotPosts, "bot_posts", "Bot posts", Count, Content, Truth, "Posts bots wrote today; the content mix counts human posts only.";
     EngagementIndex, "engagement_index", "Engagement index", Score, Index, Observable, "Human impressions against a full-attention benchmark.";
-    HarmIndex, "harm_index", "Harm index", Score, Index, Truth, "Mean of toxicity, harassment, misinformation, polarisation growth and wrongful sanctions, each scaled to [0, 1].";
-    HarmIndexExPolarisation, "harm_index_ex_polarisation", "Harm index without polarisation", Score, Index, Truth, "The harm index without its polarisation component: the mean of toxicity, harassment, misinformation and wrongful sanctions.";
+    HarmIndex, "harm_index", "Harm index", Score, Index, Truth, "Mean of toxicity, harassment, misinformation, polarisation growth and wrongful sanctions, each scaled to [0, 1]. Wrongful sanctions count people's posts only, since their cost reaches people only (lab #81, C4).";
+    HarmIndexExPolarisation, "harm_index_ex_polarisation", "Harm index without polarisation", Score, Index, Truth, "The harm index without its polarisation component: the mean of toxicity, harassment, misinformation and wrongful sanctions (on people's posts, lab #81).";
     DiscourseQuality, "discourse_quality", "Discourse quality", Score, Index, Truth, "Mean of civil and truthful top posts, cross-group approval and stable polarisation.";
     BenefitIndex, "benefit_index", "Benefit index", Score, Index, Truth, "Mean of wellbeing, informedness, meaningful interactions, creator livelihoods and discourse quality.";
     BenefitIndexExCreators, "benefit_index_ex_creators", "Benefit index without creators", Score, Index, Truth, "The benefit index without its creators-living component: the mean of wellbeing, informedness, meaningful interactions and discourse quality.";
@@ -282,8 +282,9 @@ metrics! {
     OutrageImpressionCount, "outrage_impression_count", "Outrage impressions (count)", Count, Harm, Truth, "Impressions today of posts with outrage above 0.5, bots' posts included; a count for pooled diagnostics, the numerator of the Outrage share (lab #73).";
     AuditChronologicalItemCount, "audit_chronological_item_count", "Audit: shadow chronological items", Count, Harm, Truth, "Items of today's shadow chronological feeds that the same-user audit counts (Milli et al.'s design, lab #73): for each opener, the first items of the chronological feed built when the served feed was built, as many as the viewer saw. Measurement only; only in a run that sets the audit up.";
     AuditChronologicalOutrageCount, "audit_chronological_outrage_count", "Audit: shadow chronological Outrage items", Count, Harm, Truth, "Of those items, the posts with outrage above 0.5 (lab #73). Measurement only; only in a run that sets the audit up.";
-    WrongfulPer1000, "wrongful_per_1000", "Wrongful sanctions per 1,000 users", Decimal, Harm, Truth, "Removals and demotions of harmless posts today per 1,000 users: the harm index's fifth component before its scale (9.3; lab #75).";
+    WrongfulPer1000, "wrongful_per_1000", "Wrongful sanctions per 1,000 users", Decimal, Harm, Truth, "Removals and demotions of people's harmless posts today per 1,000 users: the harm index's fifth component before its scale (9.3; lab #75). Bots' posts are left out, since a wrongful sanction's cost reaches people only (lab #81, C4).";
     FeedExperimentOutrageShare, "feed_experiment_outrage_share", "Feed experiment: Outrage impressions", Share, Participants, Truth, "Outrage share (outrage above 0.5) of a feed experiment's treated group's impressions over its days (lab #73); only on the last day of a run that sets one up.";
+    PeopleFalsePositives, "people_false_positives", "False-positive actions on people's posts", Count, Harm, Truth, "Of the false-positive actions, the posts whose author is a person, not a bot: the count behind wrongful sanctions per 1,000 users and the harm index (lab #81, C4).";
 }
 
 /// Number of metrics.

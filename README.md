@@ -139,13 +139,13 @@ $ target/release/incentive compare --a engagement-maximiser --b quality-bridging
     --metrics engagement_index,harm_index,benefit_index,toxic_share,survey_satisfaction
 A = engagement-maximiser, B = quality-bridging: 8 paired seeds, N = 2000, 365 days
 
-metric                     view        A       B    B - A  95% low  95% high
--------------------  ----------  -------  ------  -------  -------  --------  -
-Engagement index          index   0.1818  0.1340  -0.0479  -0.0523   -0.0435  *
-Harm index                index  0.3151~  0.0535  -0.2616  -0.3026   -0.2207  *
-Benefit index             index   0.3910  0.4385   0.0475   0.0368    0.0582  *
-Toxic impressions         truth   0.1072  0.0005  -0.1067  -0.1296   -0.0839  *
-Survey satisfaction  observable   0.5560  0.5437  -0.0123  -0.0185   -0.0061  *
+metric                     view        A        B    B - A  95% low  95% high
+-------------------  ----------  -------  -------  -------  -------  --------  -
+Engagement index          index  0.1633~   0.1261  -0.0372  -0.0411   -0.0332  *
+Harm index                index  0.3328~  0.0439~  -0.2889  -0.3446   -0.2331  *
+Benefit index             index   0.3845   0.4354   0.0509   0.0373    0.0645  *
+Toxic impressions         truth  0.1283~   0.0004  -0.1279  -0.1591   -0.0966  *
+Survey satisfaction  observable   0.5447   0.5356  -0.0090  -0.0135   -0.0045  *
 ```
 
 A trailing `~` marks a metric that is still moving inside its summary window: its least-squares change across the
@@ -263,7 +263,8 @@ target/release/incentive report --seeds 1..8
 
 Take a difference between two designs apart with a full factorial: every subset of up to six levers of design B set to
 design A's values, all cells paired by seed (default seeds `9..16`). It prints each cell's engagement, harm, benefit,
-toxic share and wrongful sanctions, then for engagement, harm and benefit each lever's main effect, the two-way
+toxic share and false positives (wrongful removals and demotions of every post, bots' posts included, where the harm
+index counts people's posts only), then for engagement, harm and benefit each lever's main effect, the two-way
 interactions and each lever's Shapley share of the difference, all in the direction from A to B with 95% intervals:
 
 ```text
@@ -428,6 +429,7 @@ writes the same file. Every mode prints a table and writes JSON to `exports/` un
 target/release/incentive explore map        # MAP-Elites: best benefit in each cell of engagement x harm
 target/release/incentive explore pareto     # NSGA-II: the front of engagement (up), harm (down), benefit (up)
 target/release/incentive explore goodhart --proxy survey_satisfaction   # one observable proxy, truth recorded
+target/release/incentive explore remeasure <FILE>...   # no search: an atlas file's designs measured again
 ```
 
 `--generations`, `--batch` and `--mutation-rate` tune a search; `map` also takes `--grid` (cells per axis,
@@ -437,7 +439,7 @@ search does not start from an earlier atlas's finds. The findings are in section
 Three qualifications belong beside their numbers:
 
 - `max-engagement` is the most engaging design of the current atlas, picked by full-size runs on seeds 9 to 16: an
-  engagement index of 0.285, 1.79 times the engagement ranking's, with a higher harm index (0.441 against 0.345). Two
+  engagement index of 0.285, 1.79 times the engagement ranking's, with a higher harm index (0.440 against 0.332). Two
   designs are level at the top, within 2% of each other in engagement: the preset and the one it replaced (the
   previous atlas's front design 64), and both have a higher harm index than the engagement ranking. Within 5% of the
   top lie eleven designs with harm indices from 0.23 to 0.44. Harm claims are made per component (docs/model.md, 9.3):
@@ -447,19 +449,19 @@ Three qualifications belong beside their numbers:
   wrongful sanctions. No rule picks one design for a headline number.
 - Coexistence (headline claim H9). On seeds 33 to 48, which chose nothing, the `coexistence` preset ("Coexistence design
   found") keeps about 85% of the `max-engagement` preset's engagement at a sixth of its harm index (per-seed
-  ratios 0.847 and 0.166), with 1.49 times the engagement ranking's engagement at about a fifth of its harm index
-  (0.223); against the eleven designs within 5% of the top it has 85% of the highest engagement and at most 32% of any
+  ratios 0.847 and 0.160), with 1.49 times the engagement ranking's engagement at about a fifth of its harm index
+  (0.224); against the eleven designs within 5% of the top it has 85% of the highest engagement and at most 31% of any
   one's harm index. By component it does less harm than the engagement ranking on all five; against the `max-engagement`
-  preset it is lower on four, with about eight times that preset's small number of wrongful sanctions. No front design
+  preset it is lower on four, with about seven times that preset's small number of wrongful sanctions. No front design
   of the current atlas has at least its engagement and at most its harm index. That is after one simulated year: on
   seeds 1 to 16 its share of the preset's engagement is 83% after a year, 76% after 180 days and 101% after 730 days.
   Its lead over the engagement ranking comes almost entirely from more people staying on it: when nobody can leave, the
   lead is 1% instead of 47%, and the coexistence preset then has 68% of the preset's engagement, below H9's bound of
   75%. H9 is an in-sample claim whose bands were fixed with the default world's values known. In round 6's sampled
-  worlds it holds in 90% of jittered and 90% of plausible worlds, and in 21% of the non-degenerate worlds on the revised
-  ranges. Over those 189 non-degenerate worlds the coexistence preset has a lower harm index than the `max-engagement`
-  preset in 98%, at most half of it in 25%, and is ahead of the engagement ranking in engagement in 86% and on the harm
-  index in 92% (docs/validation.md, 6.7).
+  worlds, with the headline claims rerun at the corrected harm index in round 9, it holds in 90% of jittered and 90% of
+  plausible worlds, and in 22% of the non-degenerate worlds on the revised ranges. Over those 189 non-degenerate worlds
+  the coexistence preset has a lower harm index than the `max-engagement` preset in 99%, at most half of it in 26%, and
+  is ahead of the engagement ranking in engagement in 86% and on the harm index in 82% (docs/validation.md, 6.7).
 - Revenue (seeds 9 to 16). The coexistence preset earns 21.85 a day, 3.85 times the `max-engagement` preset's net
   5.67, but the preset pays half of its revenue (5.67 of 11.34) to creators, while the coexistence preset pays
   nothing and earns 63% of its revenue from its subscription tier. With the preset's payout at 0 the ratio is 1.63;
@@ -473,8 +475,8 @@ search's, as `confirmed` for each design and `confirm_seeds` in its settings (fi
 printed tables show them side by side in the `c.` columns.
 
 The Atlas tab embeds four files in `crates/incentive-app/assets/atlas/`. They were made with these commands, one at a
-time, which regenerate them byte for byte: about 22 minutes on 8 CPUs in all with the desktop under other load (a load
-average of about 10, 2026-11-29), the confirmation on seeds 9 to 16 included (about 5 and 3 minutes for the two
+time, in round 6 (for round 9's changes see below): about 22 minutes on 8 CPUs in all with the desktop under other load
+(a load average of about 10, 2026-11-29), the confirmation on seeds 9 to 16 included (about 5 and 3 minutes for the two
 Goodhart searches, 7.5 for the map and 7 for the Pareto front). Raise `--generations`, `--batch`, `--seeds`,
 `--population` or `--days` to regenerate them at a larger scale (the app needs a rebuild to embed new files):
 
@@ -485,6 +487,18 @@ taskset -c 0-7 nice -n 19 target/release/incentive explore goodhart --proxy surv
     --out crates/incentive-app/assets/atlas
 taskset -c 0-7 nice -n 19 target/release/incentive explore map --out crates/incentive-app/assets/atlas
 taskset -c 0-7 nice -n 19 target/release/incentive explore pareto --out crates/incentive-app/assets/atlas
+```
+
+Since round 9 (lab #81) the harm index counts wrongful sanctions of people's posts only. The map was searched again with
+its command above and the corrected index (3,112 designs, 415 s run alone); the Pareto front and the two Goodhart files
+were not searched again but re-measured, so their commands, run now, search afresh instead of reproducing their files.
+`explore remeasure` measures every stored design of atlas files again with each file's own settings and seeds, keeps the
+designs, the front's membership and order and the generations, places a map's elites by the map's grid, and records
+`--note` in the file's settings (`remeasured`); it writes to `exports/explore-remeasure/` unless `--out` names another
+folder:
+
+```text
+target/release/incentive explore remeasure crates/incentive-app/assets/atlas/pareto.json
 ```
 
 Runs are spread over the CPUs with rayon, one run per thread; to keep a desktop responsive, limit them, for example

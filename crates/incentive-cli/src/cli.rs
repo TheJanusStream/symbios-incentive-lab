@@ -412,7 +412,35 @@ pub enum ExploreMode {
         #[arg(long, default_value = "engagement_index")]
         proxy: String,
     },
+    /// No search: measure every design of atlas files again with each
+    /// file's own run settings and seeds, and its confirmation seeds, as the
+    /// search evaluated them. The designs, the front's membership and order
+    /// and the generations stay as found; a map's elites move to the cells of
+    /// their new metrics, the higher benefit index keeping a shared cell.
+    /// The file's settings record the re-measurement with `--note` (lab #81).
+    Remeasure {
+        /// Atlas files written by `incentive explore` (map, pareto or
+        /// goodhart); each is written under its own name.
+        #[arg(required = true, value_name = "FILE")]
+        files: Vec<PathBuf>,
+        /// Output directory (default: the repository's
+        /// exports/explore-remeasure). The input's own directory overwrites
+        /// it.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Why the metrics were measured again, recorded in each file's
+        /// settings (`remeasured`) for the app and the documents.
+        #[arg(long, default_value = REMEASURE_NOTE)]
+        note: String,
+    },
 }
+
+/// The default note of `explore remeasure`: the harm index's correction of
+/// lab #81.
+pub const REMEASURE_NOTE: &str = "Metrics re-measured without a new search after lab #81 (C4): \
+     the harm index's wrongful sanctions count people's posts only. The designs, the front's \
+     membership and order and the generations are as the search found them; the map's elites \
+     are placed in the cells of their new metrics, the higher benefit index keeping a shared cell.";
 
 /// Options shared by the explore modes.
 #[derive(Debug, Args)]

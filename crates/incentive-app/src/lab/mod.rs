@@ -218,8 +218,8 @@ pub const SUGGESTIONS: [Suggestion; 3] = [
         title: "Make the classifier stricter",
         body: "Lower the classifier threshold to 0.3. Toxic impressions fall by more than nine tenths over \
             a year, and authors' evasion barely dents that. But wrongful removals rise from about 5 to \
-            about 59 a day, and the harm index, which counts them, falls by only about a third. This trade-off \
-            survived every plausible world tried.",
+            about 59 a day, and the harm index, which counts those on people's posts, falls by only about a \
+            third. This trade-off survived every plausible world tried.",
         apply: |d| d.classifier_threshold = 0.3,
     },
 ];

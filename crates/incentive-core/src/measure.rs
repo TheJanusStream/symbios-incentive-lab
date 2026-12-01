@@ -99,6 +99,7 @@ pub(crate) fn measure(world: &World, ctx: &DayCtx) -> DailyMetrics {
         ratio(1000.0 * t.harassment as f32, users),
     );
     m.set(M::FalsePositives, t.false_positives as f32);
+    m.set(M::PeopleFalsePositives, t.people_false_positives as f32);
     m.set(
         M::BotEngagementShare,
         ratio((t.bot_likes + t.bot_shares) as f32, engagement),
@@ -646,8 +647,13 @@ fn indices(world: &World, config: &Config, m: &mut DailyMetrics) {
         ((m.get(M::PolarisationSociety) - world.truth.polarisation_day0) / 0.2).clamp(0.0, 1.0);
     // Wrongful sanctions per 1,000 users, the fifth component before its
     // scale, is a metric of its own (lab #75): the same value, so the two
-    // cannot drift apart.
-    let wrongful = ratio(1000.0 * m.get(M::FalsePositives), world.user_count() as f32);
+    // cannot drift apart. It counts the false positives on people's posts
+    // only, since a wrongful sanction's cost reaches people only (lab #81,
+    // C4); the false positives on every post stay a metric of their own.
+    let wrongful = ratio(
+        1000.0 * m.get(M::PeopleFalsePositives),
+        world.user_count() as f32,
+    );
     m.set(M::WrongfulPer1000, wrongful);
     let harm = harm_components(
         m.get(M::ToxicShare),
@@ -706,8 +712,8 @@ fn mean_without(components: &[f32], skip: usize) -> f32 {
 
 /// The five capped components of the harm index (docs/model.md, 9.3), the
 /// polarisation component at [`HARM_POLARISATION`]. Wrongful sanctions are
-/// removals and demotions of harmless posts per 1,000 users, scaled like
-/// harassment.
+/// removals and demotions of people's harmless posts per 1,000 users, bots'
+/// posts left out (lab #81, C4), scaled like harassment.
 fn harm_components(
     toxic_share: f32,
     harassment_per_1000: f32,
@@ -794,7 +800,9 @@ mod tests {
     }
 
     /// Wrongful sanctions per 1,000 users (lab #75) is the harm index's
-    /// fifth component before its scale: the value the index uses.
+    /// fifth component before its scale: the value the index uses. It counts
+    /// people's posts only (lab #81, C4), while the false-positive actions
+    /// stay every post's.
     #[test]
     fn wrongful_per_1000_is_the_harm_indexs_fifth_component() {
         let mut config = Config::default();
@@ -808,12 +816,15 @@ mod tests {
         assert!(users > 50.0);
         assert_eq!(measure(&world, &ctx).get(M::WrongfulPer1000), 0.0);
         world.tally.false_positives = 7;
+        world.tally.people_false_positives = 4;
         world.tally.toxic_impressions = 3;
         world.tally.impressions = 40;
         world.tally.harassment = 2;
         let m = measure(&world, &ctx);
+        assert_eq!(m.get(M::FalsePositives), 7.0);
+        assert_eq!(m.get(M::PeopleFalsePositives), 4.0);
         let wrongful = m.get(M::WrongfulPer1000);
-        assert_eq!(wrongful, 1000.0 * 7.0 / users);
+        assert_eq!(wrongful, 1000.0 * 4.0 / users);
         let growth =
             ((m.get(M::PolarisationSociety) - world.truth.polarisation_day0) / 0.2).clamp(0.0, 1.0);
         let harm = harm_components(
@@ -829,6 +840,54 @@ mod tests {
             m.get(M::HarmIndexExPolarisation),
             mean_without(&harm, HARM_POLARISATION)
         );
+    }
+
+    /// Over a run with bots and a strict classifier, every day's wrongful
+    /// sanctions per 1,000 users are 1,000 times the false positives on
+    /// people's posts over users, never more than the value on every post,
+    /// and less on some day; without bots the two are the same (lab #81).
+    #[test]
+    fn wrongful_sanctions_count_peoples_posts_and_equal_every_posts_without_bots() {
+        let run = |bot_share: f32| {
+            let mut config = Config::default();
+            config.run.population_size = 300;
+            config.run.days = 40;
+            config.run.seed = 3;
+            config.population.bot_share = bot_share;
+            config.design.classifier_threshold = 0.2;
+            let mut sim = crate::Simulation::new(config).expect("a valid configuration");
+            let mut days = Vec::new();
+            while let Some(m) = sim.step() {
+                days.push((m, sim.world().user_count() as f32));
+            }
+            days
+        };
+        let mut fewer_days = 0;
+        for (m, users) in run(0.1) {
+            let wrongful = m.get(M::WrongfulPer1000);
+            let people = m.get(M::PeopleFalsePositives);
+            let every = m.get(M::FalsePositives);
+            assert!(people <= every, "day {}", m.day);
+            assert_eq!(wrongful, ratio(1000.0 * people, users), "day {}", m.day);
+            assert!(wrongful <= ratio(1000.0 * every, users), "day {}", m.day);
+            if people < every {
+                fewer_days += 1;
+            }
+        }
+        assert!(fewer_days > 0, "bots' posts were never wrongly sanctioned");
+        let mut sanctioned = 0.0;
+        for (m, users) in run(0.0) {
+            let every = m.get(M::FalsePositives);
+            assert_eq!(m.get(M::PeopleFalsePositives), every, "day {}", m.day);
+            assert_eq!(
+                m.get(M::WrongfulPer1000),
+                ratio(1000.0 * every, users),
+                "day {}",
+                m.day
+            );
+            sanctioned += every;
+        }
+        assert!(sanctioned > 0.0, "the classifier sanctioned nobody");
     }
 
     #[test]
